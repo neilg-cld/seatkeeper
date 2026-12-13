@@ -103,8 +103,8 @@ const GOOD = JSON.stringify({ fixtures:[
   // no key -> box offered, manual paste still there
   ({ w } = mk([{text:'{}'}], {noKey:true})); await sleep(30);
   w.wizChoose('new'); w.eval("wiz.steps=['fixtures'];wiz.i=0;wizRender()");
-  ok(/Add your Anthropic key/.test(w.document.getElementById('fixtureBuilder').textContent), 'key box'); ok(!!w.document.getElementById('wf-paste'), 'manual paste always present');
-  set(w,'wf-ai-key','sk-ant-new'); w.wizSaveKeyInline('wf-ai-key');
+  ok(/Add an AI key/.test(w.document.getElementById('fixtureBuilder').textContent), 'key box'); ok(!!w.document.getElementById('wf-paste'), 'manual paste always present');
+  set(w,'wf-key','sk-ant-new'); set(w,'wf-provider','anthropic'); w.aiSave('wf','wizRerender');
   ok(!!w.document.getElementById('wf-build-btn'), 'build button after key saved');
 
   // ---- generalised fixture check ----

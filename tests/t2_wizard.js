@@ -82,7 +82,7 @@ const txt = (w,id)=>w.document.getElementById(id).textContent;
   // storage: local only + bad key rejected
   set(w,'ws-key','not-a-key');
   await w.wizNext();
-  ok(/Anthropic key/.test(txt(w,'wizErr')), 'bad key rejected');
+  ok(/Claude key/.test(txt(w,'wizErr')), 'bad key rejected');
   set(w,'ws-key','sk-ant-test123'); set(w,'ws-lu','me'); set(w,'ws-lp','pw');
   await w.wizNext();
   eq(w.eval('wiz.steps[wiz.i]'), 'finish');

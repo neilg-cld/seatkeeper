@@ -1065,12 +1065,11 @@ async function saveAssignments(){ await saveAll(); }
    it. Fine for fixture/seat data; don't put anything sensitive in this app. */
 const GIST_FILENAME = 'seatkeeper.json';
 const GH_API = 'https://api.github.com';
-const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', unlocked:'sk:unlocked', lock:'sk:lockHash' };
+const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', openaiKey:'sk:openaiKey', googleKey:'sk:googleKey', aiProvider:'sk:aiProvider', unlocked:'sk:unlocked', lock:'sk:lockHash' };
 
 function ckGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
 function ckPut(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
 function cloudToken(){ return ckGet(CK.token); }
-function anthropicKey(){ return ckGet(CK.anthropicKey); }
 function cloudGistId(){ return ckGet(CK.gist); }
 function cloudEnabled(){ return !!(cloudToken() && cloudGistId()); }
 
@@ -1486,7 +1485,7 @@ async function aiPalette(clubName){
   const prompt = 'What are the two main colours of the home kit of the football club "' + String(clubName).replace(/"/g,'') + '"? '
     + 'Reply with JSON only, no other text: {"primary":"#RRGGBB","secondary":"#RRGGBB","unsure":false}. '
     + 'primary is the dominant colour, secondary the main trim or accent colour. If you are not sure which club this is, give your best guess and set unsure to true.';
-  const r = await anthropicRequest(prompt, 200, { noTools:true });
+  const r = await aiRequest(prompt, 200, { noTools:true });
   const v = jsonRepair(r.text).value;
   const norm = x => { x = String(x||'').trim(); if(/^[0-9a-f]{6}$/i.test(x)) x = '#' + x; return validHex(x) ? x.toUpperCase() : ''; };
   const primary = norm(v.primary), secondary = norm(v.secondary);
@@ -1513,28 +1512,21 @@ function wizUseSuggested(){
   wiz.coloursTouched = true;
   wizSetColours(wiz.suggest.primary, wiz.suggest.secondary);
 }
-function wizSaveKeyInline(id){
-  const v = wv(id || 'wc-ai-key').trim();
-  if(!/^sk-ant-/.test(v)) return showToast('That does not look like an Anthropic key (sk-ant-…)');
-  ckPut(CK.anthropicKey, v);
-  showToast('Key saved on this device');
-  wizAfterRender(wiz.steps[wiz.i]);
-}
 async function wizAskPalette(){
   const name = wv('wc-name').trim();
   if(!name) return showToast('Enter the club name first');
   const btn = document.getElementById('wc-ai-btn'), msg = document.getElementById('wc-ai-msg');
   if(btn) btn.disabled = true;
-  if(msg) msg.textContent = 'Asking Claude…';
+  if(msg) msg.textContent = 'Asking ' + aiName() + '…';
   try{
     const r = await aiPalette(name);
     wiz.suggest = r;
     wiz.suggestFor = name;
     wizColourTools();
     const m = document.getElementById('wc-ai-msg');
-    if(m) m.textContent = r.unsure ? 'Claude was not sure about this club. Treat the colours below as a guess.' : 'Suggested by Claude. Check it looks right before using it.';
+    if(m) m.textContent = r.unsure ? aiName() + ' was not sure about this club. Treat the colours below as a guess.' : 'Suggested by ' + aiName() + '. Check it looks right before using it.';
   }catch(e){
-    if(msg) msg.textContent = anthropicErrorMessage(e.code ? e : Object.assign(e, {code:'other'}));
+    if(msg) msg.textContent = aiErrorMessage(e.code ? e : Object.assign(e, {code:'other'}));
     if(btn) btn.disabled = false;
   }
 }
@@ -1550,11 +1542,11 @@ function wizColourTools(){
     ? `<button type="button" class="backup-btn" onclick="wizSetColours('${pre.primary}','${pre.secondary}');wiz.coloursTouched=true;">Use ${esc(pre.name)} colours</button>` : '';
   const sug = wiz.suggest && wiz.suggestFor === name ? wiz.suggest : null;
   const sugBtn = sug ? `<div class="wiz-sug"><span class="wiz-chip" style="background:${esc(sug.primary)}"></span><span class="wiz-chip" style="background:${esc(sug.secondary)}"></span> <span class="mono">${esc(sug.primary)} / ${esc(sug.secondary)}</span> <button type="button" class="backup-btn" onclick="wizUseSuggested()">Use these</button></div>` : '';
-  const ai = anthropicKey()
-    ? `<button type="button" class="backup-btn" id="wc-ai-btn" onclick="wizAskPalette()">Ask Claude to suggest colours</button>`
-    : `<details class="wiz-details"><summary>Get a suggestion from Claude (optional)</summary>
-         <p class="wiz-note" style="margin-top:6px;">Paste your own Anthropic API key. It stays on this device only. A suggestion costs a fraction of a cent and can be wrong, so always check it.</p>
-         <div class="wiz-row"><input type="password" id="wc-ai-key" placeholder="sk-ant-…" autocomplete="off"><button type="button" class="backup-btn" onclick="wizSaveKeyInline()">Save key</button></div>
+  const ai = aiKey()
+    ? `<button type="button" class="backup-btn" id="wc-ai-btn" onclick="wizAskPalette()">Ask ${esc(aiName())} to suggest colours</button>`
+    : `<details class="wiz-details"><summary>Get a colour suggestion from AI (optional)</summary>
+         <p class="wiz-note" style="margin-top:6px;">A suggestion costs a fraction of a cent and can be wrong, so always check it.</p>
+         ${aiBlockHTML('wc','wizRerender')}
        </details>`;
   el.innerHTML = `
     <div class="wiz-preview" style="background:${esc(t.navy)};">
@@ -1792,18 +1784,12 @@ function openFixtureUpdateFlow(){
 
     <div class="settings-section">
       <h3>1. Run the check <span class="default-pill">Default</span></h3>
-      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Claude searches the web for changes to your ${esc(clubShort())} home fixtures. It is a prompt to verify, not a guarantee: always compare anything it reports with the club's official site before relying on it.</p>
-      ${anthropicKey() ? `
-        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">One tap. If nothing's changed, this finishes on its own — no need to press Apply. If something has changed, it's shown below for you to check before applying.</p>
+      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">${esc(aiName())} searches the web for changes to your ${esc(clubShort())} home fixtures${isPLClub(config.club.name) ? ', starting with the Premier League site' : ''}. It is a prompt to verify, not a guarantee: always compare anything it reports with the official fixture list before relying on it.</p>
+      ${aiKey() ? `
+        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">One tap. If nothing's changed, this finishes on its own, so there is no need to press Apply. If something has changed, it's shown below for you to check before applying.</p>
         <button type="button" class="backup-btn" id="apiCheckBtn" onclick="checkForUpdatesViaAPI()">🔎 Check now</button>
-        <button type="button" class="backup-btn" onclick="clearAnthropicKey()">✕ Remove saved key</button>
-      ` : `
-        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Paste an Anthropic Console API key (console.anthropic.com → API Keys) to run the check directly from this device, billed to your own Console credit — separate from a Claude subscription. Stored in this browser only, never synced or backed up.</p>
-        <div class="settings-grid">
-          <div><label>Console API key</label><input type="password" id="anthropicKeyInput" placeholder="sk-ant-…" autocomplete="off"></div>
-        </div>
-        <button type="button" class="backup-btn" style="margin-top:8px;" onclick="saveAnthropicKey()">💾 Save key</button>
-      `}
+        <details style="margin-top:8px;"><summary style="font-size:12px;cursor:pointer;">AI provider, key and model (now: ${esc(aiName())}, ${esc(aiModelId())})</summary>${aiBlockHTML('fx','openFixtureUpdateFlow')}</details>
+      ` : aiBlockHTML('fx','openFixtureUpdateFlow')}
       <div class="check-status-box" id="checkStatusBox">
         <div class="csb-head">
           <span id="checkStatusTitle"></span>
@@ -1826,8 +1812,8 @@ function openFixtureUpdateFlow(){
 
     <div class="settings-section" style="opacity:0.7;">
       <h3 style="font-size:13px;">Backup option</h3>
-      <p style="font-size:11px;color:var(--ink-soft);margin:0 0 6px;">No API key needed, but manual: copies a prompt for a separate Claude chat that has web search, then paste its answer into the box above yourself. Only worth using if the check above isn't working.</p>
-      <a href="#" onclick="checkForUpdates(); return false;" style="font-size:12px;color:var(--sky-deep);">📋 Copy prompt for a Claude chat</a>
+      <p style="font-size:11px;color:var(--ink-soft);margin:0 0 6px;">No API key needed, but manual: copies a prompt for a separate AI chat that has web search (Claude, ChatGPT or Gemini), then paste its answer into the box above yourself. Only worth using if the check above isn't working.</p>
+      <a href="#" onclick="checkForUpdates(); return false;" style="font-size:12px;color:var(--sky-deep);">📋 Copy prompt for an AI chat</a>
     </div>
 
     <div class="modal-footer">
@@ -1898,78 +1884,153 @@ function jsonRepair(text){
   catch(e){ throw new Error('could not parse the response as JSON'); }
 }
 
-async function anthropicRequest(prompt, maxTokens, opts){
+/* ================= AI PROVIDERS (the person's own key, called straight from this device) =================
+   Three providers that allow browser calls with web search: Anthropic, OpenAI, Google. The key, the choice of
+   provider and the model all stay on this device: never synced, never in backups, never in the gist.
+   Model lists are suggestions only: "Other" lets the person type any model ID the provider accepts. */
+const AI_PROVIDERS = {
+  anthropic:{ label:'Anthropic (Claude)', name:'Claude', keyCk:'anthropicKey', hint:'sk-ant-…', prefix:/^sk-ant-/, site:'console.anthropic.com',
+    def:'claude-sonnet-5-5', models:[['claude-sonnet-5-5','Claude Sonnet 5.5 (recommended)'],['claude-haiku-5-5','Claude Haiku 5.5 (cheapest)'],['claude-opus-5-5','Claude Opus 5.5 (strongest)']] },
+  openai:{ label:'OpenAI (ChatGPT)', name:'ChatGPT', keyCk:'openaiKey', hint:'sk-…', prefix:/^sk-/, site:'platform.openai.com',
+    def:'gpt-5.5', models:[['gpt-5.5','GPT-5.5 (recommended)'],['gpt-5.4-mini','GPT-5.4 mini (cheaper)']] },
+  google:{ label:'Google (Gemini)', name:'Gemini', keyCk:'googleKey', hint:'AIza…', prefix:/^AIza/, site:'aistudio.google.com',
+    def:'gemini-3.8-flash', models:[['gemini-3.8-flash','Gemini 3.8 Flash (recommended)'],['gemini-3.5-flash-lite','Gemini 3.5 Flash-Lite (cheapest)']] }
+};
+function aiProvider(){ const v = ckGet(CK.aiProvider); return AI_PROVIDERS[v] ? v : 'anthropic'; }
+function aiInfo(){ return AI_PROVIDERS[aiProvider()]; }
+function aiName(){ return aiInfo().name; }
+function aiKey(){ return ckGet(CK[aiInfo().keyCk]); }
+function aiModelId(){ return ckGet('sk:aiModel.' + aiProvider()) || aiInfo().def; }
+
+async function aiRequest(prompt, maxTokens, opts){
   opts = opts || {};
-  const key = anthropicKey();
+  const prov = aiProvider(), key = aiKey(), model = aiModelId();
   if(!key) throw Object.assign(new Error('no API key saved'), {code:'no-key'});
 
+  let url, headers, body;
+  if(prov === 'anthropic'){
+    url = 'https://api.anthropic.com/v1/messages';
+    headers = { 'Content-Type':'application/json', 'x-api-key':key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true' };
+    body = Object.assign({ model, max_tokens:maxTokens, messages:[{ role:'user', content:prompt }] },
+      opts.noTools ? {} : { tools:[{ type:'web_search_20250305', name:'web_search', max_uses:8 }] });
+  }else if(prov === 'openai'){
+    url = 'https://api.openai.com/v1/responses';
+    headers = { 'Content-Type':'application/json', 'Authorization':'Bearer ' + key };
+    // reasoning tokens count against max_output_tokens, so leave room for them
+    body = Object.assign({ model, input:prompt, max_output_tokens:Math.max(maxTokens * 3, 6000) },
+      /^(gpt-[5-9]|o\d)/.test(model) ? { reasoning:{ effort:'low' } } : {},
+      opts.noTools ? {} : { tools:[{ type:'web_search' }] });
+  }else{
+    url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
+    headers = { 'Content-Type':'application/json', 'x-goog-api-key':key };
+    body = Object.assign({ contents:[{ role:'user', parts:[{ text:prompt }] }], generationConfig:{ maxOutputTokens:Math.max(maxTokens * 2, 4000) } },
+      opts.noTools ? {} : { tools:[{ google_search:{} }] });
+  }
+
   const controller = new AbortController();
-  // 30s was too tight once web_search is in play — Claude has to run one or more
-  // searches and read the results before it can answer, which routinely takes longer.
+  // Web search means the model runs one or more searches and reads the results before it answers.
   const timeout = setTimeout(()=>controller.abort(), 75000);
   let response;
   try{
-    response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': key,
-        'anthropic-version': '2023-06-01',
-        'anthropic-dangerous-direct-browser-access': 'true'
-      },
-      body: JSON.stringify(Object.assign({
-        model: 'claude-sonnet-5',
-        max_tokens: maxTokens,
-        messages: [{ role: 'user', content: prompt }]
-      }, opts.noTools ? {} : { tools: [{ type: 'web_search_20250305', name: 'web_search' }] }))
-    });
+    response = await fetch(url, { method:'POST', signal:controller.signal, headers, body:JSON.stringify(body) });
   }catch(e){
     if(e.name === 'AbortError') throw Object.assign(new Error('timed out'), {code:'timeout'});
-    throw e;
+    throw Object.assign(new Error('could not reach ' + aiName() + ' (' + (e.message || 'network error') + ')'), {code:'network'});
   }finally{
     clearTimeout(timeout);
   }
 
   if(!response.ok){
-    let body = {};
-    try{ body = await response.json(); }catch(e){}
-    const msg = (body.error && body.error.message) || ('HTTP ' + response.status);
-    if(response.status === 401) throw Object.assign(new Error(msg), {code:'bad-key'});
-    if(response.status === 429) throw Object.assign(new Error(msg), {code:'rate-limited'});
-    if(response.status === 400 && /credit balance|quota/i.test(msg)) throw Object.assign(new Error(msg), {code:'no-credit'});
-    throw Object.assign(new Error(msg), {code:'http-'+response.status});
+    let b = {};
+    try{ b = await response.json(); }catch(e){}
+    const er = b.error || {};
+    const msg = (typeof er === 'string' ? er : er.message) || ('HTTP ' + response.status);
+    const st = response.status, ecode = String(er.code || er.status || er.type || '');
+    if(st === 401 || /api key not valid|invalid_api_key|authentication/i.test(msg + ecode)) throw Object.assign(new Error(msg), {code:'bad-key'});
+    if(prov === 'google' && st === 403) throw Object.assign(new Error(msg), {code:'bad-key'});
+    if(/credit balance|quota|billing|insufficient/i.test(msg + ecode) && st !== 429) throw Object.assign(new Error(msg), {code:'no-credit'});
+    if(st === 429) throw Object.assign(new Error(msg), {code: /insufficient_quota|credit|billing|quota exceeded/i.test(msg + ecode) ? 'no-credit' : 'rate-limited'});
+    if(st === 404 || (st === 400 && /model/i.test(msg))) throw Object.assign(new Error(msg), {code:'bad-model'});
+    throw Object.assign(new Error(msg), {code:'http-' + st});
   }
 
   const data = await response.json();
-  const text = (data.content || []).filter(b=>b.type==='text').map(b=>b.text).join('\n');
-  const truncated = data.stop_reason === 'max_tokens';
+  let text = '', truncated = false;
+  if(prov === 'anthropic'){
+    text = (data.content || []).filter(x=>x.type === 'text').map(x=>x.text).join('\n');
+    truncated = data.stop_reason === 'max_tokens';
+  }else if(prov === 'openai'){
+    text = (data.output || []).filter(o=>o.type === 'message').map(o=>(o.content || []).filter(c=>c.type === 'output_text').map(c=>c.text).join('')).join('\n');
+    truncated = data.status === 'incomplete' && !!(data.incomplete_details && data.incomplete_details.reason === 'max_output_tokens');
+  }else{
+    const cand = (data.candidates || [])[0] || {};
+    text = ((cand.content && cand.content.parts) || []).map(x=>x.text || '').join('\n');
+    truncated = cand.finishReason === 'MAX_TOKENS';
+    if(!text && data.promptFeedback && data.promptFeedback.blockReason) throw Object.assign(new Error('the request was blocked (' + data.promptFeedback.blockReason + ')'), {code:'other'});
+  }
   return { text, truncated };
 }
 
-function saveAnthropicKey(){
-  const val = (document.getElementById('anthropicKeyInput').value||'').trim();
-  if(!val){ showToast('Paste a key first'); return; }
-  ckPut(CK.anthropicKey, val);
-  showToast('Key saved to this device');
-  openFixtureUpdateFlow(); // re-render the modal now that a key exists
-}
-function clearAnthropicKey(){
-  const ok = confirm('Remove the saved API key from this device? You\'ll need to paste it again to use "Check now" here.');
-  if(!ok) return;
-  ckPut(CK.anthropicKey, '');
-  showToast('Key removed');
-  openFixtureUpdateFlow();
-}
-
-function anthropicErrorMessage(e){
-  if(e.code === 'no-key') return 'No API key saved — add one in Settings → Fixture check.';
-  if(e.code === 'bad-key') return 'That API key was rejected — check it in Settings → Fixture check.';
-  if(e.code === 'no-credit') return 'Console credit balance is used up (console.anthropic.com — separate from a Claude subscription). Top it up, then try again.';
-  if(e.code === 'rate-limited') return 'Rate limited — wait a moment and try again.';
-  if(e.code === 'timeout') return 'Timed out — try again.';
+function aiErrorMessage(e){
+  const I = aiInfo(), n = I.name;
+  if(e.code === 'no-key') return 'No API key saved: add one under Settings → Fixture check.';
+  if(e.code === 'bad-key') return 'That ' + n + ' API key was rejected: check or replace it under Settings → Fixture check. (' + (e.message || '') + ')';
+  if(e.code === 'no-credit') return 'Your ' + n + ' account has no credit or quota left (' + I.site + '). Top it up, then try again.';
+  if(e.code === 'rate-limited') return 'Rate limited: wait a minute and try again.';
+  if(e.code === 'bad-model') return 'The model "' + aiModelId() + '" was not accepted. Pick another model under Settings → Fixture check, or type an exact model ID from ' + I.site + '. (' + (e.message || '') + ')';
+  if(e.code === 'timeout') return 'Timed out: try again.';
   return e.message || 'Something went wrong.';
 }
+
+/* ---------- shared "AI provider, key and model" block ---------- */
+function aiBlockHTML(p, cb){
+  const prov = aiProvider(), I = aiInfo(), has = !!aiKey();
+  const cur = ckGet('sk:aiModel.' + prov), known = I.models.some(m=>m[0] === cur);
+  const sel = cur ? (known ? cur : '__custom') : I.def;
+  return `<div id="${p}-box">
+    <div class="settings-grid">
+      <div><label>AI provider</label><select id="${p}-provider" onchange="aiProviderChanged('${p}','${cb}')">${Object.keys(AI_PROVIDERS).map(k=>`<option value="${k}" ${k === prov ? 'selected' : ''}>${esc(AI_PROVIDERS[k].label)}</option>`).join('')}</select></div>
+      <div><label>${esc(I.name)} API key</label><input type="password" id="${p}-key" autocomplete="off" placeholder="${has ? 'Saved on this device. Paste to replace' : esc(I.hint)}"></div>
+      <div><label>Model</label><select id="${p}-model" onchange="document.getElementById('${p}-custom').style.display = this.value === '__custom' ? 'block' : 'none'">${I.models.map(m=>`<option value="${esc(m[0])}" ${m[0] === sel ? 'selected' : ''}>${esc(m[1])}</option>`).join('')}<option value="__custom" ${sel === '__custom' ? 'selected' : ''}>Other (type a model ID)</option></select>
+        <input id="${p}-custom" value="${known ? '' : esc(cur)}" placeholder="exact model ID" style="display:${sel === '__custom' ? 'block' : 'none'};margin-top:6px;"></div>
+    </div>
+    <p class="wiz-note" style="margin-top:6px;">Get a key at ${esc(I.site)}. It is billed to you by ${esc(I.label.replace(/ \(.*/, ''))} (a few cents per use) and stays on this device only: never synced, never in backups. The model must be able to use web search. Skip all of this and use the manual options instead if you prefer.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+      <button type="button" class="backup-btn" onclick="aiSave('${p}','${cb}')">💾 Save</button>
+      ${has ? `<button type="button" class="backup-btn" onclick="aiRemoveKey('${cb}')">✕ Remove saved ${esc(I.name)} key</button>` : ''}
+    </div>
+  </div>`;
+}
+function aiProviderChanged(p, cb){
+  const v = wv(p + '-provider');
+  if(AI_PROVIDERS[v]) ckPut(CK.aiProvider, v);
+  window[cb]();
+}
+// Saves provider, model and (if one was typed) the key. Returns an error string, or '' when fine.
+function aiCollect(p){
+  const prov = wv(p + '-provider'); if(!AI_PROVIDERS[prov]) return '';
+  const I = AI_PROVIDERS[prov], key = wv(p + '-key').trim(), msel = wv(p + '-model');
+  if(key && !I.prefix.test(key)) return 'That does not look like a ' + I.name + ' key (it should start with ' + I.hint.replace('…','') + '). Clear the box to skip.';
+  ckPut(CK.aiProvider, prov);
+  if(key) ckPut(CK[I.keyCk], key);
+  const custom = wv(p + '-custom').trim();
+  ckPut('sk:aiModel.' + prov, msel === '__custom' ? custom : (msel === I.def ? '' : msel));
+  return '';
+}
+function aiSave(p, cb){
+  const err = aiCollect(p);
+  if(err) return showToast(err);
+  if(!aiKey()) return showToast('Paste your API key first');
+  showToast('Saved on this device');
+  window[cb]();
+}
+function aiRemoveKey(cb){
+  if(!confirm('Remove the saved ' + aiName() + ' key from this device? You will need to paste it again to use AI help.')) return;
+  ckPut(CK[aiInfo().keyCk], '');
+  showToast('Key removed');
+  window[cb]();
+}
+function wizRerender(){ try{ wizCollect(false); }catch(e){} wizRender(); }
 
 // Copies the check prompt for pasting into any Claude chat, and opens a search for the club's
 // fixtures for a quick manual look. A fallback that needs no API key.
@@ -1979,7 +2040,7 @@ function checkForUpdates(){
     navigator.clipboard.writeText(prompt).catch(()=>{});
   }
   window.open('https://www.google.com/search?q=' + encodeURIComponent(config.club.name + ' ' + config.season + ' fixtures'), '_blank');
-  showToast('Prompt copied. Paste it into a Claude chat with web search on.');
+  showToast('Prompt copied. Paste it into an AI chat with web search on.');
 }
 
 // Checking a fixture months away wastes the whole search budget on something that
@@ -2017,10 +2078,10 @@ Only these fixtures are within range to plausibly have new information (played w
 ${fixtureTable}
 
 Check TWO kinds of source, not just one:
-1. ${club}'s own official website fixture list. It is the only source that can confirm a fixture (see below).
+1. ${isPLClub(club) ? 'The official Premier League website (premierleague.com), starting with its fixtures page for ' + club + ', and ' + club + '\'s own official website' : club + '\'s own official website and the competition\'s official site'}. These are the only sources that can confirm a fixture (see below).
 2. Broadcast/TV selection news for the league (national sports outlets such as the BBC or Sky Sports, or similar). Leagues usually announce TV picks several weeks out, and sports news sites often report the new kick-off time a day or more before the club's own page is updated. A kick-off time reported this way, from a dated, credible sports-news source, counts as a real change even if the club's site hasn't caught up yet.
 
-Confirmed status is stricter: only flip a fixture from provisional to confirmed once the club's own site has actually dropped any "subject to change" flag on that fixture. Never mark confirmed on assumption, and never confirm it just because a news site reported a TV pick.
+Confirmed status is stricter: only flip a fixture from provisional to confirmed once an official site (the club's or the league's) has actually dropped any "subject to change" flag on that fixture. Never mark confirmed on assumption, and never confirm it just because a news site reported a TV pick.
 
 For each one still marked "provisional", check whether the club's site now shows the date and kick-off without a "subject to change" flag. If so it is confirmed.
 
@@ -2050,8 +2111,8 @@ function closeCheckStatusBox(){
 
 async function checkForUpdatesViaAPI(){
   const btn = document.getElementById('apiCheckBtn');
-  if(!anthropicKey()){
-    showCheckStatus('failure', '✕ No API key', anthropicErrorMessage({code:'no-key'}), true);
+  if(!aiKey()){
+    showCheckStatus('failure', '✕ No API key', aiErrorMessage({code:'no-key'}), true);
     return;
   }
   if(fixturesInCheckWindow().length === 0){
@@ -2074,9 +2135,9 @@ async function checkForUpdatesViaAPI(){
     try{
       showCheckStatus('progress',
         attempt===1 ? 'Checking the club site…' : `Retrying — attempt ${attempt} of ${maxAttempts}`,
-        attempt===1 ? 'Asking Claude to search the web and compare it to your current fixtures…' : 'Narrowing the search and trying again…',
+        attempt===1 ? 'Asking ' + aiName() + ' to search the web and compare it to your current fixtures…' : 'Narrowing the search and trying again…',
         false);
-      const { text, truncated } = await anthropicRequest(buildFixtureCheckPrompt(instruction), maxTokens);
+      const { text, truncated } = await aiRequest(buildFixtureCheckPrompt(instruction), maxTokens);
       const { value: parsed, partial } = jsonRepair(text);
       if(!parsed || typeof parsed.updates !== 'object') throw new Error('unexpected response shape');
 
@@ -2120,7 +2181,7 @@ async function checkForUpdatesViaAPI(){
       }
     }
   }
-  showCheckStatus('failure', '✕ Check failed', `${anthropicErrorMessage(lastError)} See "Backup option" below.`, true);
+  showCheckStatus('failure', '✕ Check failed', `${aiErrorMessage(lastError)} See "Backup option" below.`, true);
   btn.disabled = false;
 }
 
@@ -3474,8 +3535,8 @@ function wizBodyHTML(step){
       ${wiz.gistId ? `<p class="wiz-ok">Gist created: <span class="mono">${esc(wiz.gistId)}</span></p>` : ''}
     </div>
     <h3>Optional: AI help (fixtures, colours, fixture checks)</h3>
-    <p class="wiz-note">Paste your own Anthropic API key from console.anthropic.com. It stays on this device only: never synced, never in backups. Usage is billed to you by Anthropic (a few cents per use). Skip it to do everything by hand.</p>
-    <div class="settings-grid"><div><label>Anthropic API key</label><input type="password" id="ws-key" autocomplete="off" placeholder="sk-ant-…" value="${esc(anthropicKey())}"></div></div>
+    <p class="wiz-note">Use your own key from Anthropic, OpenAI or Google. Skip it to do everything by hand.</p>
+    ${aiBlockHTML('ws','wizRerender')}
     <h3>Optional: app lock</h3>
     <p class="wiz-note">A deterrent only. It stops someone casually opening the app on your phone. It is not security: it applies to this device only and the data itself isn't encrypted.</p>
     <div class="settings-grid">
@@ -3597,9 +3658,8 @@ async function wizCollect(validate){
     wiz.storageMode = m ? m.value : (wiz.storageMode || 'local');
     wiz.token = wv('ws-token').trim() || wiz.token;
     if(!validate) return true;
-    const key = wv('ws-key').trim();
-    if(key && !/^sk-ant-/.test(key)) return wizErr('That doesn\'t look like an Anthropic key (it should start with sk-ant-). Clear the box to skip.');
-    ckPut(CK.anthropicKey, key);
+    const aiErr = aiCollect('ws');
+    if(aiErr) return wizErr(aiErr);
     if(wiz.storageMode === 'github' && !cloudEnabled()){
       if(!wiz.token) return wizErr('Paste your GitHub token, or choose "This browser only".');
       try{
@@ -3840,11 +3900,21 @@ function validateAiFixtures(list, season){
   ok.sort((a,b)=>a.date.localeCompare(b.date));
   return { ok, skipped };
 }
+// The Premier League's own site is the default source for Premier League clubs; anyone else uses their competition's
+// official site, cross-checked with the club's own.
+function isPLClub(name){ return !!(name && clubPreset(name)); }
+function fixtureSourceLine(club, comp){
+  const pl = isPLClub(club) && (!comp || /premier\s*league/i.test(comp));
+  return pl
+    ? 'Use web search. Start with the official Premier League website (premierleague.com: its fixtures and results pages for ' + club + '), then cross-check dates and kick-off times against ' + club + '\'s own official website.'
+    : 'Use web search and rely on the official website of the competition' + (comp ? ' (' + comp + ')' : '') + ', cross-checked against ' + club + '\'s own official website.';
+}
+
 function buildFixtureBuildPrompt(club, season, comp, instruction){
   const today = new Date().toISOString().slice(0,10);
   return `List the HOME fixtures of ${club} (men's first team) for the ${season} season${comp ? ', in this competition: ' + comp : ' in their main league'}. Today is ${today}.
 
-Use web search and rely on the club's own official fixture list or the league's official site. Home fixtures only: ${club} must be the home team. Do not include away games, and do not guess. If the fixture list for ${season} has not been published yet, return an empty list.
+${fixtureSourceLine(club, comp)} Home fixtures only: ${club} must be the home team. Do not include away games, and do not guess. If the fixture list for ${season} has not been published yet, return an empty list.
 
 Respond with ONLY a JSON object, no markdown, no prose, in exactly this shape:
 {"fixtures":[{"opp":"Opponent name","date":"YYYY-MM-DD","kickoff":"HH:MM"}],"source":"short description of where this came from","note":"anything the user should know, or empty"}
@@ -3855,14 +3925,14 @@ async function wizBuildFixtures(){
   wizCollect(false);
   const d = wiz.d, club = d.config.club.name || '';
   if(!club){ wizBuilderMsg('Enter the club name on the first step first.'); return; }
-  if(!anthropicKey()){ wizBuilderMsg(anthropicErrorMessage({code:'no-key'})); return; }
+  if(!aiKey()){ wizBuilderMsg(aiErrorMessage({code:'no-key'})); return; }
   const btn = document.getElementById('wf-build-btn');
   if(btn) btn.disabled = true;
   let maxTokens = 3500, instruction = '', lastErr = null;
   for(let attempt = 1; attempt <= 3; attempt++){
     try{
-      wizBuilderMsg(attempt === 1 ? 'Asking Claude to search for the fixture list (this can take a minute)…' : `Trying again (attempt ${attempt} of 3)…`);
-      const { text, truncated } = await anthropicRequest(buildFixtureBuildPrompt(club, d.config.season, wiz.fx.comp, instruction), maxTokens);
+      wizBuilderMsg(attempt === 1 ? 'Asking ' + aiName() + ' to search for the fixture list (this can take a minute)…' : `Trying again (attempt ${attempt} of 3)…`);
+      const { text, truncated } = await aiRequest(buildFixtureBuildPrompt(club, d.config.season, wiz.fx.comp, instruction), maxTokens);
       const { value, partial } = jsonRepair(text);
       if(!value || !Array.isArray(value.fixtures)) throw new Error('unexpected response shape');
       const v = validateAiFixtures(value.fixtures, d.config.season);
@@ -3887,7 +3957,7 @@ async function wizBuildFixtures(){
       }
     }
   }
-  wizBuilderMsg(anthropicErrorMessage(lastErr.code ? lastErr : Object.assign(lastErr, {code:'other'})) + ' You can still add fixtures by hand below.');
+  wizBuilderMsg(aiErrorMessage(lastErr.code ? lastErr : Object.assign(lastErr, {code:'other'})) + ' You can still add fixtures by hand below.');
   if(btn) btn.disabled = false;
 }
 function wizBuilderMsg(msg){ const el = document.getElementById('wf-build-msg'); if(el) el.textContent = msg || ''; }
@@ -3917,16 +3987,16 @@ function wizFixtureBuilderRender(){
   if(!el) return;
   const fx = wiz.fx, c = wiz.d.config;
   const search = 'https://www.google.com/search?q=' + encodeURIComponent((c.club.name || '') + ' ' + (c.season || '') + ' fixtures');
-  const key = anthropicKey();
+  const key = aiKey();
   let html = `<h3>Build the list with AI (optional)</h3>
-    <p class="wiz-note">Claude searches the web for ${esc(c.club.name || 'your club')}'s ${esc(c.season)} home fixtures, using your own API key (a few cents). <strong>Treat the result as a starting point, not a guarantee.</strong> It can miss games, get dates wrong, or use out-of-date information, and kick-off times are often not set until weeks before a match. Compare it with <a href="${esc(search)}" target="_blank" rel="noopener">the club's official fixture list</a> before you rely on it.</p>`;
+    <p class="wiz-note">${esc(aiName())} searches the web for ${esc(c.club.name || 'your club')}'s ${esc(c.season)} home fixtures${isPLClub(c.club.name) ? ', starting with the Premier League site' : ''}, using your own API key (a few cents). <strong>Treat the result as a starting point, not a guarantee.</strong> It can miss games, get dates wrong, or use out-of-date information, and kick-off times are often not set until weeks before a match. Compare it with ${isPLClub(c.club.name) ? '<a href="https://www.premierleague.com/en/matches" target="_blank" rel="noopener">premierleague.com</a> or ' : ''}<a href="${esc(search)}" target="_blank" rel="noopener">the club's official fixture list</a> before you rely on it.</p>`;
   if(key){
     html += `<div class="settings-grid"><div><label>Competition (blank = the main league)</label><input id="wf-comp" value="${esc(fx.comp)}" placeholder="e.g. Premier League"></div></div>
       <div style="margin:8px 0;"><button type="button" class="backup-btn" id="wf-build-btn" onclick="wizBuildFixtures()">Build my fixture list</button></div>`;
   }else{
-    html += `<details class="wiz-details"><summary>Add your Anthropic key to use this</summary>
-      <p class="wiz-note" style="margin-top:6px;">Stays on this device only. Or skip it and use the paste box below.</p>
-      <div class="wiz-row"><input type="password" id="wf-ai-key" placeholder="sk-ant-…" autocomplete="off"><button type="button" class="backup-btn" onclick="wizSaveKeyInline('wf-ai-key')">Save key</button></div></details>`;
+    html += `<details class="wiz-details"><summary>Add an AI key to use this</summary>
+      <p class="wiz-note" style="margin-top:6px;">Or skip it and use the paste box below.</p>
+      ${aiBlockHTML('wf','wizRerender')}</details>`;
   }
   html += `<p id="wf-build-msg" class="wiz-note"></p>`;
   if(fx.proposals.length || fx.empty){

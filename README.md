@@ -20,9 +20,13 @@ Everything is stored where you choose: in your browser only, or in a secret GitH
 
 The token, gist ID, your Anthropic key and the app lock are kept **on each device only**. They are never synced, never in backups and never written to the gist. The gist is "secret" (unlisted), **not private**: anyone with the link can read it. The contacts you add are personal data, so keep that link to yourself.
 
-### Fixtures from AI (optional)
+### Fixtures and colours from AI (optional)
 
-The wizard can build your fixture list from your club and season using the Anthropic API. You paste **your own** key from the Anthropic Console (it uses your own credit, a few pence per list). There is no built-in key. The result is a **starting point to verify** against your club's site: dates and kick-off times change, and all AI kick-offs are saved as provisional. If you prefer, type or paste the fixtures yourself. The app never needs a key to do anything else.
+The wizard can build your fixture list from your club and season, suggest club colours and re-check fixtures later. You paste **your own** API key from one of three providers: **Anthropic (Claude)**, **OpenAI (ChatGPT)** or **Google (Gemini)**, and pick a model from a short list or type any model ID your provider accepts. The model must be able to use web search. It uses your own credit, a few cents per list. There is no built-in key.
+
+For Premier League clubs the search **starts with premierleague.com** and cross-checks the club's own site. Other clubs use their competition's official site. The result is a **starting point to verify**: dates and kick-off times change, and every AI kick-off is saved as provisional. You can always type or paste fixtures yourself. Nothing else in the app needs a key.
+
+The key, provider and model are kept on each device only: never synced, never in backups, never in the gist.
 
 ## Updating your copy
 

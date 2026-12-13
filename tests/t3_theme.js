@@ -72,7 +72,7 @@ const set = (w,id,v)=>{ const el = w.document.getElementById(id); assert.ok(el,'
   set(w2,'wc-name','Liverpool'); w2.wizClubNameChanged();
   eq(w2.document.getElementById('wc-c1').value.toUpperCase(), '#112233', 'manual choice not overwritten');
   ok(w2.document.getElementById('wizColourTools').innerHTML.includes('Use Liverpool colours'), 'offers preset button instead');
-  ok(/Get a suggestion from Claude/.test(w2.document.getElementById('wizColourTools').innerHTML), 'no key: optional key box');
+  ok(/colour suggestion from AI/.test(w2.document.getElementById('wizColourTools').innerHTML), 'no key: optional key box');
 
   // ---- AI palette (mocked fetch) ----
   const reqs = [];
