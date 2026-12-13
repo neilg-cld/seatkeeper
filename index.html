@@ -630,7 +630,7 @@
    ===================================================================== */
 const CHANGELOG = [
   {version:'2.0.0', date:'2026-12-13', notes:[
-    'SeatKeeper: a club-neutral, multi-user season-ticket tracker, built from the Man City tracker (v1.39.0). Breaking data-structure change, so this is a new major version.',
+    'SeatKeeper: a club-neutral, multi-user season-ticket tracker, built from a single-club tracker (v1.39.0). Breaking data-structure change, so this is a new major version.',
     'Everything that was hardcoded is now data in your own cloud copy: club, season, venue text, seats (any number, names, initials, seat numbers, annual cost), ticket types and prices, currencies, rival list, fixtures, contacts and colour scheme.',
     'Fixtures, kick-off times, results and confirmed/provisional flags now live on each fixture record. The old fixtureOverrides patch layer is gone.',
     'Old v1.x cloud copies can be imported: Settings → Cloud sync → Import from an old v1.x copy. The old gist is only read, never changed.'
@@ -1504,7 +1504,7 @@ async function aiPalette(clubName){
 }
 
 /* ---------- colour tools inside the club step ---------- */
-function wizAfterRender(step){ if(step === 'club') wizColourTools(); }
+function wizAfterRender(step){ if(step === 'club') wizColourTools(); if(step === 'fixtures') wizFixtureBuilderRender(); }
 function wizSetColours(p, s){
   const a = document.getElementById('wc-c1'), b = document.getElementById('wc-c2');
   if(a) a.value = p.toLowerCase();
@@ -1522,12 +1522,12 @@ function wizUseSuggested(){
   wiz.coloursTouched = true;
   wizSetColours(wiz.suggest.primary, wiz.suggest.secondary);
 }
-function wizSaveKeyInline(){
-  const v = wv('wc-ai-key').trim();
+function wizSaveKeyInline(id){
+  const v = wv(id || 'wc-ai-key').trim();
   if(!/^sk-ant-/.test(v)) return showToast('That does not look like an Anthropic key (sk-ant-…)');
   ckPut(CK.anthropicKey, v);
   showToast('Key saved on this device');
-  wizColourTools();
+  wizAfterRender(wiz.steps[wiz.i]);
 }
 async function wizAskPalette(){
   const name = wv('wc-name').trim();
@@ -1784,15 +1784,11 @@ function renderFreshnessBar(){
 }
 
 /* ================= FIXTURE UPDATE WORKFLOW (separate from ticket data) =================
-   This file can't fetch mancity.com itself — browsers don't allow a static page to pull
-   data from another site like that, whether it's viewed live in Claude or opened as a
-   plain download. So this one modal covers both halves of the real workflow:
-     1. Run the mcfc-fixture-update skill in a Claude chat (button copies the prompt +
-        opens mancity.com for a quick manual look meanwhile).
-     2. Paste or upload the small JSON file that comes back.
-   Applying it only ever patches settings.fixtureOverrides / settings.kickoffs — it never
-   touches assignments (seat status, sold/transferred, prices), so there's no risk to
-   ticket data, unlike replacing the whole app file. */
+   A static page can't fetch a club's website itself (browsers block cross-site reads), so the
+   check runs through the user's own Anthropic key (web search), or, as a fallback, a prompt the
+   user pastes into a Claude chat and a small JSON answer pasted back. Applying an update only
+   ever patches fixture records (date, kick-off, confirmed flag, score) and the checked-on date.
+   It never touches assignments (seat status, sold/transferred, prices). */
 function openFixtureUpdateFlow(){
   const modal = document.getElementById('fixtureImportModal');
   modal.innerHTML = `
@@ -1806,6 +1802,7 @@ function openFixtureUpdateFlow(){
 
     <div class="settings-section">
       <h3>1. Run the check <span class="default-pill">Default</span></h3>
+      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Claude searches the web for changes to your ${esc(clubShort())} home fixtures. It is a prompt to verify, not a guarantee: always compare anything it reports with the club's official site before relying on it.</p>
       ${anthropicKey() ? `
         <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">One tap. If nothing's changed, this finishes on its own — no need to press Apply. If something has changed, it's shown below for you to check before applying.</p>
         <button type="button" class="backup-btn" id="apiCheckBtn" onclick="checkForUpdatesViaAPI()">🔎 Check now</button>
@@ -1839,7 +1836,7 @@ function openFixtureUpdateFlow(){
 
     <div class="settings-section" style="opacity:0.7;">
       <h3 style="font-size:13px;">Backup option</h3>
-      <p style="font-size:11px;color:var(--ink-soft);margin:0 0 6px;">No API key needed, but manual: copies a prompt for a separate Claude chat, then paste its answer into the box above yourself. Only worth using if the check above isn't working.</p>
+      <p style="font-size:11px;color:var(--ink-soft);margin:0 0 6px;">No API key needed, but manual: copies a prompt for a separate Claude chat that has web search, then paste its answer into the box above yourself. Only worth using if the check above isn't working.</p>
       <a href="#" onclick="checkForUpdates(); return false;" style="font-size:12px;color:var(--sky-deep);">📋 Copy prompt for a Claude chat</a>
     </div>
 
@@ -1984,15 +1981,15 @@ function anthropicErrorMessage(e){
   return e.message || 'Something went wrong.';
 }
 
-// Copies a prompt naming the mcfc-fixture-update skill directly, and opens the official
-// fixtures page for a quick manual look — kept as a fallback that needs no API key.
+// Copies the check prompt for pasting into any Claude chat, and opens a search for the club's
+// fixtures for a quick manual look. A fallback that needs no API key.
 function checkForUpdates(){
-  const prompt = `Check ${config.club.name} ${config.season} home fixture changes and results since ${settings.fixtureDataCheckedOn || 'the start of the season'}.`;
+  const prompt = buildFixtureCheckPrompt('');
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(prompt).catch(()=>{});
   }
-  window.open('https://www.mancity.com/fixtures/mens', '_blank');
-  showToast('Prompt copied — paste into a Claude chat');
+  window.open('https://www.google.com/search?q=' + encodeURIComponent(config.club.name + ' ' + config.season + ' fixtures'), '_blank');
+  showToast('Prompt copied. Paste it into a Claude chat with web search on.');
 }
 
 // Checking a fixture months away wastes the whole search budget on something that
@@ -2014,6 +2011,7 @@ function fixturesInCheckWindow(){
 function buildFixtureCheckPrompt(instruction){
   const now = new Date();
   const relevantFixtures = fixturesInCheckWindow();
+  const club = config.club.name;
 
   const fixtureTable = relevantFixtures.map(f=>{
     const d = fixtureDate(f).toISOString().slice(0,10);
@@ -2023,18 +2021,18 @@ function buildFixtureCheckPrompt(instruction){
     return `${f.id} | ${f.opp} | ${d} | KO ${ko} (${koStatus(f.id)})${score ? ' | FT '+score : (played ? ' | PLAYED - RESULT MISSING' : '')}`;
   }).join('\n');
 
-  return `Check for ${config.club.name} ${config.season} men's first-team HOME fixture changes (postponements, kick-off time confirmations) and results, compared to what I already have below (last checked ${settings.fixtureDataCheckedOn}). Today is ${now.toISOString().slice(0,10)}.
+  return `Check for ${club} ${config.season} men's first-team HOME fixture changes (postponements, kick-off time confirmations) and results, compared to what I already have below (last checked ${settings.fixtureDataCheckedOn || 'never'}). Today is ${now.toISOString().slice(0,10)}.
 
-Only these fixtures are within range to plausibly have new information (played with no result recorded yet — find the final score; or within the next ~10 weeks — TV selections for anything further out haven't been made yet, so don't spend time on fixtures outside this list):
+Only these fixtures are within range to plausibly have new information (played with no result recorded yet: find the final score; or within the next ~10 weeks, since TV selections for anything further out haven't been made yet, so don't spend time on fixtures outside this list):
 ${fixtureTable}
 
 Check TWO kinds of source, not just one:
-1. mancity.com/fixtures/mens — the club's own listing, and the only source that can confirm a fixture (see below).
-2. Premier League broadcast/TV selection news (Sky Sports, BBC Sport, or similar UK sports outlets) — the Premier League announces TV picks roughly 5–8 weeks out, and sports news sites usually report the new kick-off time a day or more before mancity.com's own page is updated to match. A kick-off time reported this way, from a dated, credible sports-news source, counts as a real change even if mancity.com hasn't caught up yet — use it.
+1. ${club}'s own official website fixture list. It is the only source that can confirm a fixture (see below).
+2. Broadcast/TV selection news for the league (national sports outlets such as the BBC or Sky Sports, or similar). Leagues usually announce TV picks several weeks out, and sports news sites often report the new kick-off time a day or more before the club's own page is updated. A kick-off time reported this way, from a dated, credible sports-news source, counts as a real change even if the club's site hasn't caught up yet.
 
-Confirmed status is different and stricter: only flip a fixture from provisional to confirmed once mancity.com's own site has actually dropped its "subject to change" flag. Never mark confirmed on assumption, and never confirm it just because a news site reported a TV pick — the club's own site is the only source for that specific field.
+Confirmed status is stricter: only flip a fixture from provisional to confirmed once the club's own site has actually dropped any "subject to change" flag on that fixture. Never mark confirmed on assumption, and never confirm it just because a news site reported a TV pick.
 
-For each one still marked "provisional", check whether mancity.com's site now shows the date & kick-off without a "subject to change" flag — if so it's confirmed.
+For each one still marked "provisional", check whether the club's site now shows the date and kick-off without a "subject to change" flag. If so it is confirmed.
 
 Respond with ONLY a JSON object, no markdown fences, no prose, in exactly this shape:
 {"checkedOn":"YYYY-MM-DD","updates":{"<fixture id>":{"date":"YYYY-MM-DD","kickoff":"HH:MM","score":"3-1","koStatus":"confirmed"}}}
@@ -2085,8 +2083,8 @@ async function checkForUpdatesViaAPI(){
   for(let attempt=1; attempt<=maxAttempts; attempt++){
     try{
       showCheckStatus('progress',
-        attempt===1 ? 'Checking mancity.com…' : `Retrying — attempt ${attempt} of ${maxAttempts}`,
-        attempt===1 ? 'Asking Claude to search mancity.com and compare it to your current fixtures…' : 'Narrowing the search and trying again…',
+        attempt===1 ? 'Checking the club site…' : `Retrying — attempt ${attempt} of ${maxAttempts}`,
+        attempt===1 ? 'Asking Claude to search the web and compare it to your current fixtures…' : 'Narrowing the search and trying again…',
         false);
       const { text, truncated } = await anthropicRequest(buildFixtureCheckPrompt(instruction), maxTokens);
       const { value: parsed, partial } = jsonRepair(text);
@@ -2124,8 +2122,8 @@ async function checkForUpdatesViaAPI(){
       if(e.code === 'timeout'){
         maxTokens = 1200;
         instruction = attempt === 1
-          ? 'Use at most 2 targeted web searches total — one for mancity.com/fixtures/mens, one for Premier League TV picks/broadcast news for these fixtures. Skip broader exploratory searching.'
-          : `Use at most 1 web search — whichever of mancity.com or a Premier League TV-picks search is more likely to answer it for these specific fixtures. If a full check isn't possible that quickly, return {"checkedOn":"${new Date().toISOString().slice(0,10)}","updates":{}} rather than continuing to search.`;
+          ? 'Use at most 2 targeted web searches total: one for the club\'s official fixtures page, one for TV picks/broadcast news for these fixtures. Skip broader exploratory searching.'
+          : `Use at most 1 web search: whichever of the club\'s fixtures page or a TV-picks search is more likely to answer it for these specific fixtures. If a full check isn't possible that quickly, return {"checkedOn":"${new Date().toISOString().slice(0,10)}","updates":{}} rather than continuing to search.`;
       }else{
         maxTokens = Math.min(maxTokens * 2, 4000);
         instruction = 'Return valid, complete JSON. Keep it compact.';
@@ -3201,6 +3199,7 @@ function seasonGuess(){
   const n = new Date(), y = n.getFullYear(), start = n.getMonth() >= 6 ? y : y - 1;
   return start + '/' + String((start + 1) % 100).padStart(2, '0');
 }
+function newFx(){ return { comp:'', proposals:[], skipped:[], source:'', note:'', cut:false, empty:false }; }
 function draftFromState(){ return { config: clone(config), seats: clone(seats), fixtures: clone(FIXTURES) }; }
 function draftBlank(){
   const c = defaultConfig();
@@ -3217,9 +3216,9 @@ const WIZ_TITLES = {
 function openSetup(mode){
   mode = mode || 'new';
   if(mode === 'edit'){
-    wiz = { mode, steps:['club','seats','prices','rivals','fixtures'], i:0, d:draftFromState(), token:'', coloursTouched:true };
+    wiz = { mode, steps:['club','seats','prices','rivals','fixtures'], i:0, d:draftFromState(), token:'', coloursTouched:true, fx:newFx() };
   }else{
-    wiz = { mode:'new', steps:['welcome'], i:0, d:draftBlank(), token:'' };
+    wiz = { mode:'new', steps:['welcome'], i:0, d:draftBlank(), token:'', fx:newFx() };
   }
   document.getElementById('setupOverlay').classList.add('show');
   wizRender();
@@ -3426,7 +3425,7 @@ function wizBodyHTML(step){
     <h3>Big-game opponents</h3>
     <p class="wiz-note">Opponents you want flagged with a ★ in the list and on the flyer (derbies, "big six", cup holders, whatever matters to you). One per line, spelled as they appear in your fixture list. Leave blank for none.</p>
     <textarea id="wr-text" rows="5" class="wiz-ta">${esc((c.rivals||[]).join('\n'))}</textarea>
-    <div style="margin:6px 0 10px;"><button type="button" class="backup-btn" onclick="wizPresetBig6()">Fill with the Premier League "Big 6"</button></div>
+    ${clubPreset(c.club.name) ? '<div style="margin:6px 0 10px;"><button type="button" class="backup-btn" onclick="wizPresetBig6()">Fill with the Premier League \"Big 6\"</button></div>' : ''}
     <div class="settings-grid">
       ${wizField('What to call them','wr-label',c.rivalLabel)}
       ${wizField('Club exchange / resale service name','wr-ex',c.exchangeName)}
@@ -3564,6 +3563,7 @@ async function wizCollect(validate){
     return true;
   }
   if(step === 'fixtures'){
+    const cp = document.getElementById('wf-comp'); if(cp) wiz.fx.comp = cp.value.trim();
     d.fixtures.forEach((f,k)=>{
       const o = document.getElementById(`wf-opp-${k}`); if(!o) return;
       f.opp = o.value.trim();
@@ -3726,6 +3726,7 @@ function wizCommit(){
     if(a.ticketType && !typeIds.has(a.ticketType)) a.ticketType = config.ticketTypes[0].id;
     if(a.priceBasis && !baseIds.has(a.priceBasis)) a.priceBasis = config.priceBases[0].id;
   }));
+  if(d.checkedOn) settings.fixtureDataCheckedOn = d.checkedOn;
   needsSetup = false;
   applyTheme();
   saveAll();
@@ -3790,6 +3791,147 @@ function wizImportV1(){
   wiz.mode = 'new';
   return true;
 }
+
+/* ================= FIXTURE BUILDER (AI, with manual fallback) =================
+   Asks Claude (the person's own key, with web search) for the club's home fixtures for a season.
+   Nothing here is trusted: every row is validated, shown for review, never auto-added, and
+   kick-off times are always saved as provisional. Typing or pasting fixtures by hand is
+   always available (see the paste box in the same step). */
+function seasonYears(season){
+  const m = /(\d{4})\s*[\/\-–]\s*(\d{2}|\d{4})/.exec(String(season||''));
+  if(!m) return null;
+  const a = Number(m[1]);
+  return { start:a, end:a + 1 };
+}
+// Keeps only rows with a real opponent and, where the season is known, a date inside it.
+function validateAiFixtures(list, season){
+  const yrs = seasonYears(season);
+  const lo = yrs ? `${yrs.start}-06-01` : '', hi = yrs ? `${yrs.end}-07-31` : '';
+  const ok = [], skipped = [];
+  const seen = new Set();
+  (Array.isArray(list) ? list : []).forEach(r=>{
+    const opp = String(r && r.opp || '').replace(/^(v|vs\.?)\s+/i,'').trim();
+    const date = String(r && r.date || '').trim();
+    let ko = String(r && r.kickoff || '').trim();
+    const m = /^(\d{1,2})[:.](\d{2})$/.exec(ko);
+    ko = m ? `${m[1].padStart(2,'0')}:${m[2]}` : '';
+    if(!opp || opp.length > 60){ skipped.push(opp || '(no opponent)'); return; }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date + 'T12:00:00'))){ skipped.push(opp + ' (bad date)'); return; }
+    if(yrs && (date < lo || date > hi)){ skipped.push(opp + ' (date outside the season)'); return; }
+    const key = normClub(opp) + '|' + date;
+    if(seen.has(key)){ return; }
+    seen.add(key);
+    ok.push({ opp, date, kickoff:ko });
+  });
+  ok.sort((a,b)=>a.date.localeCompare(b.date));
+  return { ok, skipped };
+}
+function buildFixtureBuildPrompt(club, season, comp, instruction){
+  const today = new Date().toISOString().slice(0,10);
+  return `List the HOME fixtures of ${club} (men's first team) for the ${season} season${comp ? ', in this competition: ' + comp : ' in their main league'}. Today is ${today}.
+
+Use web search and rely on the club's own official fixture list or the league's official site. Home fixtures only: ${club} must be the home team. Do not include away games, and do not guess. If the fixture list for ${season} has not been published yet, return an empty list.
+
+Respond with ONLY a JSON object, no markdown, no prose, in exactly this shape:
+{"fixtures":[{"opp":"Opponent name","date":"YYYY-MM-DD","kickoff":"HH:MM"}],"source":"short description of where this came from","note":"anything the user should know, or empty"}
+Use the 24-hour UK clock for kick-off. Leave kickoff as "" when the time has not been set. Sort by date.${instruction ? '\n\n' + instruction : ''}`;
+}
+
+async function wizBuildFixtures(){
+  wizCollect(false);
+  const d = wiz.d, club = d.config.club.name || '';
+  if(!club){ wizBuilderMsg('Enter the club name on the first step first.'); return; }
+  if(!anthropicKey()){ wizBuilderMsg(anthropicErrorMessage({code:'no-key'})); return; }
+  const btn = document.getElementById('wf-build-btn');
+  if(btn) btn.disabled = true;
+  let maxTokens = 3500, instruction = '', lastErr = null;
+  for(let attempt = 1; attempt <= 3; attempt++){
+    try{
+      wizBuilderMsg(attempt === 1 ? 'Asking Claude to search for the fixture list (this can take a minute)…' : `Trying again (attempt ${attempt} of 3)…`);
+      const { text, truncated } = await anthropicRequest(buildFixtureBuildPrompt(club, d.config.season, wiz.fx.comp, instruction), maxTokens);
+      const { value, partial } = jsonRepair(text);
+      if(!value || !Array.isArray(value.fixtures)) throw new Error('unexpected response shape');
+      const v = validateAiFixtures(value.fixtures, d.config.season);
+      wiz.fx.proposals = v.ok.map(f=>Object.assign({ keep:true }, f));
+      wiz.fx.skipped = v.skipped;
+      wiz.fx.source = String(value.source || '').slice(0, 200);
+      wiz.fx.note = String(value.note || '').slice(0, 300);
+      wiz.fx.cut = !!(partial || truncated);
+      wiz.fx.empty = v.ok.length === 0;
+      wizBuilderMsg('');
+      wizFixtureBuilderRender();
+      return;
+    }catch(e){
+      lastErr = e;
+      if(e.code === 'no-credit' || e.code === 'bad-key' || e.code === 'no-key') break;
+      if(e.code === 'timeout'){
+        maxTokens = 3000;
+        instruction = attempt === 1 ? 'Use at most 2 targeted web searches in total.' : 'Use at most 1 web search. If you cannot list the fixtures from that, return {"fixtures":[],"source":"","note":"could not find the list"}.';
+      }else{
+        maxTokens = Math.min(maxTokens * 2, 8000);
+        instruction = 'Return valid, complete JSON. Keep it compact.';
+      }
+    }
+  }
+  wizBuilderMsg(anthropicErrorMessage(lastErr.code ? lastErr : Object.assign(lastErr, {code:'other'})) + ' You can still add fixtures by hand below.');
+  if(btn) btn.disabled = false;
+}
+function wizBuilderMsg(msg){ const el = document.getElementById('wf-build-msg'); if(el) el.textContent = msg || ''; }
+function wizAddProposals(){
+  wizCollect(false);
+  const d = wiz.d, have = new Set(d.fixtures.map(f=>normClub(f.opp) + '|' + f.date));
+  let added = 0;
+  wiz.fx.proposals.forEach((p,i)=>{
+    const cb = document.getElementById('wf-pk-' + i);
+    if(cb) p.keep = cb.checked;
+    const o = document.getElementById('wf-po-' + i); if(o) p.opp = o.value.trim() || p.opp;
+    if(!p.keep) return;
+    const key = normClub(p.opp) + '|' + p.date;
+    if(have.has(key)) return;
+    have.add(key);
+    d.fixtures.push({ id:'', opp:p.opp, date:p.date, kickoff:p.kickoff, koStatus:'provisional', score:'' });
+    added++;
+  });
+  d.fixtures.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
+  if(added) d.checkedOn = new Date().toISOString().slice(0,10);
+  wiz.fx.proposals = []; wiz.fx.empty = false;
+  wizRender();
+  showToast(added ? `Added ${added} fixture${added===1?'':'s'}. Please check them against the club's official list.` : 'Nothing new to add');
+}
+function wizFixtureBuilderRender(){
+  const el = document.getElementById('fixtureBuilder');
+  if(!el) return;
+  const fx = wiz.fx, c = wiz.d.config;
+  const search = 'https://www.google.com/search?q=' + encodeURIComponent((c.club.name || '') + ' ' + (c.season || '') + ' fixtures');
+  const key = anthropicKey();
+  let html = `<h3>Build the list with AI (optional)</h3>
+    <p class="wiz-note">Claude searches the web for ${esc(c.club.name || 'your club')}'s ${esc(c.season)} home fixtures, using your own API key (a few cents). <strong>Treat the result as a starting point, not a guarantee.</strong> It can miss games, get dates wrong, or use out-of-date information, and kick-off times are often not set until weeks before a match. Compare it with <a href="${esc(search)}" target="_blank" rel="noopener">the club's official fixture list</a> before you rely on it.</p>`;
+  if(key){
+    html += `<div class="settings-grid"><div><label>Competition (blank = the main league)</label><input id="wf-comp" value="${esc(fx.comp)}" placeholder="e.g. Premier League"></div></div>
+      <div style="margin:8px 0;"><button type="button" class="backup-btn" id="wf-build-btn" onclick="wizBuildFixtures()">Build my fixture list</button></div>`;
+  }else{
+    html += `<details class="wiz-details"><summary>Add your Anthropic key to use this</summary>
+      <p class="wiz-note" style="margin-top:6px;">Stays on this device only. Or skip it and use the paste box below.</p>
+      <div class="wiz-row"><input type="password" id="wf-ai-key" placeholder="sk-ant-…" autocomplete="off"><button type="button" class="backup-btn" onclick="wizSaveKeyInline('wf-ai-key')">Save key</button></div></details>`;
+  }
+  html += `<p id="wf-build-msg" class="wiz-note"></p>`;
+  if(fx.proposals.length || fx.empty){
+    if(fx.empty){
+      html += `<p class="wiz-err" style="min-height:0;">No usable fixtures came back${fx.note ? ': ' + esc(fx.note) : ''}. The list may not be published yet. Use the paste box below.</p>`;
+    }else{
+      html += `<div class="wiz-review"><p class="wiz-note"><strong>${fx.proposals.length} fixtures proposed.</strong> ${fx.source ? 'Source reported: ' + esc(fx.source) + '. ' : ''}${fx.note ? esc(fx.note) + ' ' : ''}${fx.cut ? '<strong>The reply was cut short, so some games may be missing.</strong> ' : ''}Untick any that look wrong. Kick-offs are saved as provisional.${c.totalGames ? ` You said ${c.totalGames} home games.` : ''}</p>
+        ${fx.proposals.map((p,i)=>`<div class="wiz-fx-grid" style="grid-template-columns:24px 1.6fr 1fr 0.7fr;">
+          <input type="checkbox" id="wf-pk-${i}" ${p.keep?'checked':''}>
+          <input id="wf-po-${i}" value="${esc(p.opp)}">
+          <span class="mono" style="font-size:12px;">${esc(p.date)}</span><span class="mono" style="font-size:12px;">${esc(p.kickoff || 'TBC')}</span>
+        </div>`).join('')}
+        ${fx.skipped.length ? `<p class="wiz-note">Skipped ${fx.skipped.length}: ${esc(fx.skipped.slice(0,4).join('; '))}${fx.skipped.length>4?'…':''}</p>` : ''}
+        <button type="button" class="save-btn" style="margin-top:8px;" onclick="wizAddProposals()">Add the ticked fixtures</button></div>`;
+    }
+  }
+  el.innerHTML = html;
+}
+
 
 function initApp(){
   document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
