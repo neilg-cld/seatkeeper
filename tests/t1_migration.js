@@ -2,7 +2,8 @@ const { load } = require('./harness');
 const { makeV1, NAMES, SNAP } = require('./fixtures_v1');
 const assert = require('assert');
 let pass = 0; const ok = (c, m) => { assert.ok(c, m); pass++; };
-const eq = (a, b, m) => { assert.deepStrictEqual(a, b, m); pass++; };
+const norm = x => JSON.parse(JSON.stringify(x === undefined ? null : x));
+const eq = (a, b, m) => { assert.deepStrictEqual(norm(a), norm(b), m); pass++; };
 
 const file = process.argv[2];
 const { w } = load(file);

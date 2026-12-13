@@ -363,6 +363,31 @@
   }
   .settings-grid label{font-size:12px; color:var(--ink-soft); display:block; margin-bottom:3px;}
   .settings-grid input{width:100%; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; font-family:'JetBrains Mono',monospace;}
+  /* setup wizard */
+  #setupOverlay{z-index:60;}
+  .wiz-note{font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 10px;}
+  .wiz-err{font-size:12.5px; color:var(--coral); min-height:16px; margin:10px 0 0;}
+  .wiz-ok{font-size:13px; color:var(--green); font-weight:600; margin:8px 0;}
+  .wiz-nav{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;}
+  .wiz-nav .wiz-next{width:auto; flex:1; max-width:260px;}
+  .wiz-choices{display:flex; flex-direction:column; gap:8px;}
+  .wiz-choices .backup-btn{text-align:left; padding:11px 14px; display:flex; flex-direction:column; gap:2px;}
+  .wiz-choices .backup-btn span{font-weight:400; font-size:12px; color:var(--ink-soft);}
+  .wiz-check{display:block; font-size:13px; margin:8px 0; line-height:1.45;}
+  .wiz-check input{margin-right:6px;}
+  .wiz-ta{width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 9px; font-size:13px; font-family:'JetBrains Mono',monospace; box-sizing:border-box;}
+  .wiz-colour{width:100%; height:38px; padding:2px; border:1px solid var(--line); border-radius:8px; background:var(--card);}
+  .wiz-row{display:flex; gap:6px; margin-bottom:6px; align-items:center;}
+  .wiz-row input, .wiz-row select{flex:1; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; min-width:0;}
+  .wiz-seat-head, .wiz-seat-grid{display:grid; grid-template-columns:1.6fr 0.7fr 1fr 1fr 30px; gap:6px; align-items:center;}
+  .wiz-seat-head{font-size:11px; color:var(--ink-soft); margin-bottom:3px;}
+  .wiz-seat-grid{margin-bottom:6px;}
+  .wiz-seat-grid input, .wiz-fx-grid input, .wiz-seat-row input{width:100%; box-sizing:border-box; border:1px solid var(--line); border-radius:8px; padding:7px 8px; font-size:13px; min-width:0;}
+  .wiz-fx-head, .wiz-fx-grid{display:grid; grid-template-columns:1.6fr 1.2fr 0.8fr 30px; gap:6px; align-items:center;}
+  .wiz-fx-head{font-size:11px; color:var(--ink-soft); margin-bottom:3px;}
+  .wiz-fx-grid{margin-bottom:6px;}
+  .wiz-seat-row{display:grid; grid-template-columns:1.2fr 0.8fr 1fr; gap:6px; align-items:center; margin-bottom:6px;}
+  .wiz-seat-name{font-weight:600; font-size:13px;}
   .price-table{width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px;}
   .price-table th{text-align:left; font-weight:600; color:var(--ink-soft); font-size:11px; padding-bottom:4px;}
   .price-table td{padding:3px 4px 3px 0;}
@@ -568,6 +593,11 @@
 <!-- Fixture data import modal (dates/kick-offs/scores only — never ticket data) -->
 <div class="overlay" id="fixtureImportOverlay">
   <div class="modal" id="fixtureImportModal"></div>
+</div>
+
+<!-- Setup wizard / club editor -->
+<div class="overlay" id="setupOverlay">
+  <div class="modal" id="setupModal"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -2694,6 +2724,12 @@ function openSettings(){
     </div>
 
     <div class="settings-section">
+      <h3>Club, seats &amp; fixtures</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">${esc(config.club.name)} · ${esc(config.season)} · ${SEATS.length} seat${SEATS.length===1?'':'s'} · ${FIXTURES.length} fixtures. Change the club details, colours, seats, ticket types, prices, rivals or the fixture list.</p>
+      <button type="button" class="backup-btn" onclick="closeSettings();openSetup('edit')">✎ Edit club, seats &amp; prices</button>
+    </div>
+
+    <div class="settings-section">
       <h3>Seat holders &amp; annual cost (${esc(config.currency.symbol)})</h3>
       <div class="settings-grid">
         ${SEATS.map(s=>`<div><label>${esc(seatName(s))} — ${esc(seatNo(s))}</label><input type="number" id="cost-${s}" value="${seatCostOf(s)}"></div>`).join('')}
@@ -2930,6 +2966,7 @@ function importBackup(file){
     saveSettings();
     render();
     closeSettings();
+    if(typeof closeSetup === 'function' && wiz) closeSetup();
     showToast('Backup imported');
   };
   reader.onerror = ()=>{ showToast('Could not read that file'); };
@@ -2949,6 +2986,9 @@ document.querySelectorAll('.tab').forEach(btn=>{
 document.getElementById('fixtureOverlay').addEventListener('click', e=>{
   if(e.target.id==='fixtureOverlay') closeFixture();
 });
+document.getElementById('setupOverlay').addEventListener('click', e=>{
+  if(e.target.id==='setupOverlay' && wiz && wiz.mode==='edit') closeSetup();
+});
 document.getElementById('settingsOverlay').addEventListener('click', e=>{
   if(e.target.id==='settingsOverlay') closeSettings();
 });
@@ -2958,6 +2998,605 @@ document.getElementById('changelogOverlay').addEventListener('click', e=>{
 document.getElementById('fixtureImportOverlay').addEventListener('click', e=>{
   if(e.target.id==='fixtureImportOverlay') closeFixtureImport();
 });
+
+/* ================= SETUP WIZARD + CLUB EDITOR =================
+   One editor, two entry points: the first-run wizard (mode 'new' or 'v1') and
+   Settings -> "Edit club, seats & prices" (mode 'edit'). The editor works on a draft copy
+   and only changes live data when a step commits, so closing it half-way loses nothing. */
+let wiz = null;
+
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+function seasonGuess(){
+  const n = new Date(), y = n.getFullYear(), start = n.getMonth() >= 6 ? y : y - 1;
+  return start + '/' + String((start + 1) % 100).padStart(2, '0');
+}
+function draftFromState(){ return { config: clone(config), seats: clone(seats), fixtures: clone(FIXTURES) }; }
+function draftBlank(){
+  const c = defaultConfig();
+  c.season = seasonGuess();
+  return { config: c, seats: [{ id:'', name:'', initials:'', seatNo:'', cost:0 }], fixtures: [] };
+}
+
+const WIZ_TITLES = {
+  welcome:'Welcome', connect:'Connect existing data', v1fetch:'Import from an old v1.x copy', v1review:'Check the imported details',
+  club:'Club & season', seats:'Seats', prices:'Ticket types & prices', rivals:'Rivals & options',
+  fixtures:'Fixtures', storage:'Where your data lives', finish:'All set'
+};
+
+function openSetup(mode){
+  mode = mode || 'new';
+  if(mode === 'edit'){
+    wiz = { mode, steps:['club','seats','prices','rivals','fixtures'], i:0, d:draftFromState(), token:'' };
+  }else{
+    wiz = { mode:'new', steps:['welcome'], i:0, d:draftBlank(), token:'' };
+  }
+  document.getElementById('setupOverlay').classList.add('show');
+  wizRender();
+}
+function closeSetup(){
+  document.getElementById('setupOverlay').classList.remove('show');
+  if(wiz) wiz.token = '';
+  wiz = null;
+}
+
+function wizErr(msg){
+  const el = document.getElementById('wizErr');
+  if(el) el.textContent = msg || '';
+  if(msg) showToast(msg);
+  return false;
+}
+function wv(id){ const el = document.getElementById(id); return el ? el.value : ''; }
+function wchk(id){ const el = document.getElementById(id); return !!(el && el.checked); }
+
+/* ---------- navigation ---------- */
+function wizRender(){
+  const step = wiz.steps[wiz.i];
+  const modal = document.getElementById('setupModal');
+  const total = wiz.steps.length;
+  const last = wiz.i === total - 1;
+  const showBack = wiz.i > 0 && step !== 'finish';
+  let nextLabel = 'Next';
+  if(wiz.mode === 'edit' && last) nextLabel = 'Save changes';
+  if(step === 'finish') nextLabel = 'Open my tickets';
+  if(step === 'welcome' || step === 'connect') nextLabel = '';
+  if(step === 'v1fetch') nextLabel = 'Read the old copy';
+  if(step === 'v1review') nextLabel = 'Import';
+  modal.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>${wiz.mode==='edit' ? 'Edit club, seats & prices' : 'SeatKeeper setup'}</h2>
+        <div class="mh-meta">${esc(WIZ_TITLES[step])}${total>1 && step!=='welcome' ? ` · step ${wiz.i+1} of ${total}` : ''}</div>
+      </div>
+      ${wiz.mode==='edit' ? '<button class="close-x" onclick="closeSetup()">✕</button>' : ''}
+    </div>
+    <div class="settings-section" id="wizBody">${wizBodyHTML(step)}</div>
+    <p id="wizErr" class="wiz-err"></p>
+    <div class="wiz-nav">
+      ${showBack ? '<button type="button" class="backup-btn" onclick="wizBack()">Back</button>' : '<span></span>'}
+      ${nextLabel ? `<button type="button" class="save-btn wiz-next" id="wizNextBtn" onclick="wizNext()">${nextLabel}</button>` : ''}
+    </div>`;
+  modal.scrollTop = 0;
+  if(typeof wizAfterRender === 'function') wizAfterRender(step);
+}
+function wizBack(){
+  wizCollect(false);
+  if(wiz.i > 0){ wiz.i--; wizRender(); }
+}
+async function wizNext(){
+  const btn = document.getElementById('wizNextBtn');
+  if(btn) btn.disabled = true;
+  try{
+    const step = wiz.steps[wiz.i];
+    if(!(await wizCollect(true))) return;
+    if(step === 'v1fetch'){ if(!(await wizReadV1())) return; }
+    if(step === 'v1review'){ if(!wizImportV1()) return; }
+    if(step === 'fixtures'){
+      if(!wizCommit()) return;
+      if(wiz.mode === 'edit'){ closeSetup(); showToast('Saved'); return; }
+      wiz.d = draftFromState();
+    }
+    if(step === 'finish'){ closeSetup(); render(); return; }
+    wiz.i++;
+    wizRender();
+  }finally{
+    const b = document.getElementById('wizNextBtn'); if(b) b.disabled = false;
+  }
+}
+function wizChoose(path){
+  if(path === 'new'){
+    wiz.steps = ['welcome','club','seats','prices','rivals','fixtures','storage','finish'];
+  }else if(path === 'v1'){
+    wiz.steps = ['welcome','v1fetch','v1review','storage','finish'];
+  }else if(path === 'connect'){
+    wiz.steps = ['welcome','connect'];
+  }
+  wiz.i = 1;
+  wizRender();
+}
+
+/* ---------- step bodies ---------- */
+function wizField(label, id, value, attrs){
+  return `<div><label>${label}</label><input id="${id}" value="${esc(value)}" ${attrs||''}></div>`;
+}
+function wizBodyHTML(step){
+  const d = wiz.d, c = d.config;
+  if(step === 'welcome') return `
+    <p class="wiz-note">SeatKeeper tracks who uses each of your season-ticket seats, what gets sold or passed on, and what each game really cost. It works for any club. Your data stays with you: in this browser, and optionally in your own secret GitHub gist. Nothing goes through anyone else's server.</p>
+    <div class="wiz-choices">
+      <button type="button" class="backup-btn" onclick="wizChoose('new')"><strong>Start fresh</strong><span>Set up my club, seats and fixtures</span></button>
+      <button type="button" class="backup-btn" onclick="wizChoose('connect')"><strong>I already use SeatKeeper</strong><span>Connect another device to my existing data</span></button>
+      <button type="button" class="backup-btn" onclick="wizChoose('v1')"><strong>Import from the old single-club app (v1.x)</strong><span>Reads the old gist; nothing is written back to it</span></button>
+      <button type="button" class="backup-btn" onclick="document.getElementById('wizBackupFile').click()"><strong>Restore a backup file</strong><span>A .json file exported from SeatKeeper</span></button>
+      <input type="file" id="wizBackupFile" accept="application/json,.json" style="display:none;" onchange="importBackup(this.files[0])">
+    </div>`;
+
+  if(step === 'connect') return `
+    <p class="wiz-note">Paste the same GitHub token and gist ID you used on your other device. This replaces anything held in this browser with the cloud copy.</p>
+    <div class="settings-grid">
+      <div><label>GitHub token</label><input type="password" id="wc-token" autocomplete="off" placeholder="github_pat_… or ghp_…"></div>
+      <div><label>Gist ID</label><input type="text" id="wc-gist" autocomplete="off"></div>
+    </div>
+    <div style="margin-top:10px;"><button type="button" class="save-btn" onclick="wizConnect()">Connect and pull</button></div>`;
+
+  if(step === 'v1fetch') return `
+    <p class="wiz-note">Reads your old v1.x gist (read only) and builds a <strong>new</strong> SeatKeeper copy from it. The old gist and your old app are left exactly as they are. Needs your GitHub token and the old gist ID. The old app needs to be v1.35 or later (it includes the fixture list).</p>
+    <div class="settings-grid">
+      <div><label>GitHub token</label><input type="password" id="wv-token" autocomplete="off" value="${esc(wiz.token)}"></div>
+      <div><label>Old gist ID</label><input type="text" id="wv-gist" autocomplete="off"></div>
+    </div>`;
+
+  if(step === 'v1review'){
+    const p = wiz.v1, names = Array.isArray(p.seats) ? p.seats : [];
+    const r = wiz.v1x;
+    return `
+    <p class="wiz-note">The old copy never stored a few details (seat numbers, initials, venue wording). Fill them in here. Everything else (assignments, prices, contacts, fixtures) comes across unchanged.</p>
+    <div class="settings-grid">
+      ${wizField('Club name','wr1-name',r.club.name)}
+      ${wizField('Short name (for headings)','wr1-short',r.club.short)}
+      ${wizField('Stadium','wr1-stadium',r.venue.stadium)}
+      ${wizField('Stand / area','wr1-stand',r.venue.stand)}
+      ${wizField('Block','wr1-block',r.venue.block)}
+      ${wizField('Row','wr1-row',r.venue.row)}
+    </div>
+    <h3>Seats</h3>
+    ${names.map((n,i)=>`<div class="wiz-seat-row">
+      <div class="wiz-seat-name">${esc(n)}</div>
+      <input id="wr1-ini-${i}" value="${esc(r.seats[n].initials)}" placeholder="Initials" maxlength="4">
+      <input id="wr1-no-${i}" value="${esc(r.seats[n].seatNo)}" placeholder="Seat no.">
+    </div>`).join('')}`;
+  }
+
+  if(step === 'club') return `
+    <div class="settings-grid">
+      ${wizField('Club name','wc-name',c.club.name,'placeholder="e.g. Leeds United"')}
+      ${wizField('Short name (for headings)','wc-short',c.club.short,'placeholder="e.g. Leeds"')}
+      ${wizField('Season','wc-season',c.season,'placeholder="2026/27"')}
+      ${wizField('Stadium','wc-stadium',c.venue.stadium)}
+      ${wizField('Stand / area','wc-stand',c.venue.stand)}
+      ${wizField('Block','wc-block',c.venue.block)}
+      ${wizField('Row','wc-row',c.venue.row)}
+    </div>
+    <h3>Colours</h3>
+    <div class="settings-grid">
+      <div><label>Primary</label><input type="color" id="wc-c1" value="${esc(c.colours.primary)}" class="wiz-colour"></div>
+      <div><label>Secondary</label><input type="color" id="wc-c2" value="${esc(c.colours.secondary)}" class="wiz-colour"></div>
+    </div>
+    <div id="wizColourTools"></div>
+    <h3>Currency</h3>
+    <div class="settings-grid">
+      ${wizField('Currency code','wc-cur-code',c.currency.code,'maxlength="4"')}
+      ${wizField('Symbol','wc-cur-sym',c.currency.symbol,'maxlength="3"')}
+    </div>
+    <label class="wiz-check"><input type="checkbox" id="wc-sec-on" ${c.secondary.on?'checked':''} onchange="wizCollect(false);wizRender()"> I also quote some resale prices in a second currency</label>
+    ${c.secondary.on ? `<div class="settings-grid" style="margin-top:8px;">
+      ${wizField('Second currency code','wc-sec-code',c.secondary.code,'maxlength="4"')}
+      ${wizField('Symbol','wc-sec-sym',c.secondary.symbol,'maxlength="3"')}
+      ${wizField(`1 ${esc(c.secondary.code)} = ? ${esc(c.currency.code)}`,'wc-sec-rate',c.secondary.rate,'type="number" step="0.0001"')}
+      ${wizField('Rate set on','wc-sec-date',c.secondary.rateSetDate,'type="date"')}
+    </div>` : ''}`;
+
+  if(step === 'seats') return `
+    <p class="wiz-note">One row per season ticket. Use any names you like (a person, "Seat 3", a nickname). Annual cost is what you paid for the whole season, in ${esc(c.currency.symbol)}.</p>
+    <div class="wiz-seat-head"><span>Name</span><span>Initials</span><span>Seat no.</span><span>Annual cost</span><span></span></div>
+    ${d.seats.map((s,i)=>`<div class="wiz-seat-grid">
+      <input id="ws-name-${i}" value="${esc(s.name)}" placeholder="Name">
+      <input id="ws-ini-${i}" value="${esc(s.initials)}" placeholder="auto" maxlength="4">
+      <input id="ws-no-${i}" value="${esc(s.seatNo)}" placeholder="e.g. 12 / 34">
+      <input id="ws-cost-${i}" type="number" value="${esc(s.cost||'')}" placeholder="0">
+      <button type="button" class="close-x" onclick="wizSeatDel(${i})" title="Remove seat">✕</button>
+    </div>`).join('')}
+    <div style="margin-top:8px;"><button type="button" class="backup-btn" onclick="wizSeatAdd()">＋ Add a seat</button></div>`;
+
+  if(step === 'prices'){
+    const secOn = c.secondary.on;
+    return `
+    <p class="wiz-note">Used for the "Suggested price" when you sell a ticket privately. A price basis is a way you price things (for example "Face value" or "Friends &amp; family"). Leave prices at 0 if you don't want suggestions.</p>
+    <h3>Price bases</h3>
+    ${c.priceBases.map((b,i)=>`<div class="wiz-row">
+      <input id="wp-b-${i}" value="${esc(b.label)}" placeholder="Label">
+      ${secOn ? `<select id="wp-bc-${i}"><option value="primary" ${b.cur!=='secondary'?'selected':''}>${esc(c.currency.symbol)} ${esc(c.currency.code)}</option><option value="secondary" ${b.cur==='secondary'?'selected':''}>${esc(c.secondary.symbol)} ${esc(c.secondary.code)}</option></select>` : ''}
+      <button type="button" class="close-x" onclick="wizBaseDel(${i})" title="Remove">✕</button>
+    </div>`).join('')}
+    <button type="button" class="backup-btn" onclick="wizBaseAdd()">＋ Add a price basis</button>
+    <h3>Ticket types</h3>
+    ${c.ticketTypes.map((t,j)=>`<div class="wiz-row">
+      <input id="wp-t-${j}" value="${esc(t.label)}" placeholder="e.g. Adult">
+      <button type="button" class="close-x" onclick="wizTypeDel(${j})" title="Remove">✕</button>
+    </div>`).join('')}
+    <button type="button" class="backup-btn" onclick="wizTypeAdd()">＋ Add a ticket type</button>
+    <h3>Price guide</h3>
+    <div style="overflow-x:auto;"><table class="price-table">
+      <tr><th></th>${c.priceBases.map(b=>`<th>${esc(b.label||'?')}</th>`).join('')}</tr>
+      ${c.ticketTypes.map((t,j)=>`<tr><td>${esc(t.label||'?')}</td>${c.priceBases.map((b,i)=>`<td><input type="number" id="wp-g-${j}-${i}" value="${Number(t.prices[b.id])||0}"></td>`).join('')}</tr>`).join('')}
+    </table></div>`;
+  }
+
+  if(step === 'rivals') return `
+    <h3>Big-game opponents</h3>
+    <p class="wiz-note">Opponents you want flagged with a ★ in the list and on the flyer (derbies, "big six", cup holders, whatever matters to you). One per line, spelled as they appear in your fixture list. Leave blank for none.</p>
+    <textarea id="wr-text" rows="5" class="wiz-ta">${esc((c.rivals||[]).join('\n'))}</textarea>
+    <div style="margin:6px 0 10px;"><button type="button" class="backup-btn" onclick="wizPresetBig6()">Fill with the Premier League "Big 6"</button></div>
+    <div class="settings-grid">
+      ${wizField('What to call them','wr-label',c.rivalLabel)}
+      ${wizField('Club exchange / resale service name','wr-ex',c.exchangeName)}
+      ${wizField('Alert me this many days before a game with unresolved tickets','wr-win',c.exchangeWindowDays,'type="number" min="1"')}
+      ${wizField('Total home games (blank = count the fixtures)','wr-total',c.totalGames||'','type="number" min="1"')}
+    </div>
+    <label class="wiz-check"><input type="checkbox" id="wr-phone-on" ${c.phoneUses.on?'checked':''}> My club needs a minimum number of uses of the ticket on the phone/app (shows an access tracker)</label>
+    <div class="settings-grid" style="margin-top:8px;">${wizField('Minimum uses per ticket','wr-phone-min',c.phoneUses.min,'type="number" min="1"')}</div>`;
+
+  if(step === 'fixtures') return `
+    <div id="fixtureBuilder"></div>
+    <p class="wiz-note">Add your home fixtures by hand. Paste one per line as <span class="mono">date, opponent, kick-off</span> (for example <span class="mono">2026-08-22, Everton, 15:00</span>; dd/mm/yyyy works too; kick-off optional). You can edit any of them afterwards, and the fixture check in the app can help keep them up to date.</p>
+    <textarea id="wf-paste" rows="4" class="wiz-ta" placeholder="2026-08-22, Everton, 15:00"></textarea>
+    <div style="margin:6px 0 12px;"><button type="button" class="backup-btn" onclick="wizFixturesPaste()">Add these fixtures</button></div>
+    <h3>${d.fixtures.length} fixture${d.fixtures.length===1?'':'s'}</h3>
+    ${d.fixtures.length ? `<div class="wiz-fx-head"><span>Opponent</span><span>Date</span><span>Kick-off</span><span></span></div>` : '<p class="wiz-note">None yet. You can also finish setup now and add fixtures later from Settings.</p>'}
+    ${d.fixtures.map((f,k)=>`<div class="wiz-fx-grid">
+      <input id="wf-opp-${k}" value="${esc(f.opp)}">
+      <input id="wf-date-${k}" type="date" value="${esc(f.date)}">
+      <input id="wf-ko-${k}" value="${esc(f.kickoff||'')}" placeholder="TBC" maxlength="10">
+      <button type="button" class="close-x" onclick="wizFixtureDel(${k})" title="Remove">✕</button>
+    </div>`).join('')}
+    <div style="margin-top:8px;"><button type="button" class="backup-btn" onclick="wizFixtureAdd()">＋ Add one fixture</button></div>`;
+
+  if(step === 'storage') return `
+    <p class="wiz-note">Your season data is already saved in this browser. To use it on more than one device, and to get push reminders, keep a copy in your own secret GitHub gist. A secret gist is unlisted, not private: anyone with its link could read it, so don't put anything in SeatKeeper you wouldn't want seen. Contacts and names are stored in it.</p>
+    <label class="wiz-check"><input type="radio" name="ws-mode" value="local" ${wiz.storageMode!=='github'?'checked':''} onchange="wiz.storageMode='local'"> <strong>This browser only</strong>. Simple. Export a backup now and then.</label>
+    <label class="wiz-check"><input type="radio" name="ws-mode" value="github" ${wiz.storageMode==='github'?'checked':''} onchange="wiz.storageMode='github'"> <strong>Sync with my GitHub gist</strong></label>
+    <div id="wizGithub">
+      <p class="wiz-note">Create a token at github.com/settings/personal-access-tokens/new with <strong>Account permissions → Gists: Read and write</strong> and nothing else. It stays in this browser only and is never saved in the gist or in a backup.</p>
+      <div class="settings-grid"><div><label>GitHub token</label><input type="password" id="ws-token" autocomplete="off" value="${esc(wiz.token)}" placeholder="github_pat_…"></div></div>
+      ${wiz.gistId ? `<p class="wiz-ok">Gist created: <span class="mono">${esc(wiz.gistId)}</span></p>` : ''}
+    </div>
+    <h3>Optional: AI help (fixtures, colours, fixture checks)</h3>
+    <p class="wiz-note">Paste your own Anthropic API key from console.anthropic.com. It stays on this device only: never synced, never in backups. Usage is billed to you by Anthropic (a few cents per use). Skip it to do everything by hand.</p>
+    <div class="settings-grid"><div><label>Anthropic API key</label><input type="password" id="ws-key" autocomplete="off" placeholder="sk-ant-…" value="${esc(anthropicKey())}"></div></div>
+    <h3>Optional: app lock</h3>
+    <p class="wiz-note">A deterrent only. It stops someone casually opening the app on your phone. It is not security: it applies to this device only and the data itself isn't encrypted.</p>
+    <div class="settings-grid">
+      <div><label>Username</label><input type="text" id="ws-lu" autocomplete="off"></div>
+      <div><label>Password</label><input type="password" id="ws-lp" autocomplete="off"></div>
+    </div>`;
+
+  if(step === 'finish') return `
+    <p class="wiz-ok">${esc(config.club.name || 'Your club')} · ${esc(config.season)} is ready: ${seats.length} seat${seats.length===1?'':'s'}, ${FIXTURES.length} fixture${FIXTURES.length===1?'':'s'}.</p>
+    <p class="wiz-note">${cloudEnabled() ? 'Cloud sync is on. Open the app on your other devices and choose "I already use SeatKeeper".' : 'Data is stored in this browser. Settings → Backup exports a file you can keep.'}</p>
+    <p class="wiz-note">Everything here can be changed later in Settings. Push reminders for unresolved tickets are optional, and Settings has a short checklist for them.</p>`;
+  return '';
+}
+
+/* ---------- collect (read the inputs of the current step into the draft) ---------- */
+async function wizCollect(validate){
+  const step = wiz.steps[wiz.i];
+  const d = wiz.d, c = d.config;
+  if(step === 'club'){
+    if(!document.getElementById('wc-name')) return true;
+    c.club.name = wv('wc-name').trim();
+    c.club.short = wv('wc-short').trim();
+    c.season = wv('wc-season').trim();
+    c.venue = { stadium:wv('wc-stadium').trim(), stand:wv('wc-stand').trim(), block:wv('wc-block').trim(), row:wv('wc-row').trim() };
+    c.colours = { primary:wv('wc-c1') || c.colours.primary, secondary:wv('wc-c2') || c.colours.secondary };
+    c.currency = { code:wv('wc-cur-code').trim().toUpperCase(), symbol:wv('wc-cur-sym').trim() };
+    const wasOn = c.secondary.on;
+    c.secondary.on = wchk('wc-sec-on');
+    if(c.secondary.on && document.getElementById('wc-sec-code')){
+      c.secondary.code = wv('wc-sec-code').trim().toUpperCase();
+      c.secondary.symbol = wv('wc-sec-sym').trim();
+      c.secondary.rate = Number(wv('wc-sec-rate')) || 0;
+      c.secondary.rateSetDate = wv('wc-sec-date');
+    }
+    if(!c.secondary.on) c.priceBases.forEach(b=>{ b.cur = 'primary'; });
+    if(wasOn !== c.secondary.on && !validate) return true;
+    if(validate){
+      if(!c.club.name) return wizErr('Enter your club name.');
+      if(!c.season) return wizErr('Enter the season, for example 2026/27.');
+      if(!c.currency.symbol) return wizErr('Enter a currency symbol.');
+      if(c.secondary.on && !(c.secondary.rate > 0)) return wizErr('Enter the exchange rate for the second currency.');
+      if(c.secondary.on && !c.secondary.symbol) return wizErr('Enter a symbol for the second currency.');
+      if(!c.club.short) c.club.short = c.club.name;
+    }
+    return true;
+  }
+  if(step === 'seats'){
+    if(!document.getElementById('ws-name-0') && d.seats.length) return true;
+    d.seats.forEach((s,i)=>{
+      s.name = wv(`ws-name-${i}`).trim();
+      s.initials = wv(`ws-ini-${i}`).trim().toUpperCase();
+      s.seatNo = wv(`ws-no-${i}`).trim();
+      s.cost = Number(wv(`ws-cost-${i}`)) || 0;
+    });
+    if(validate){
+      d.seats = d.seats.filter(s=>s.name || s.id);
+      if(!d.seats.length) return wizErr('Add at least one seat.');
+      if(d.seats.some(s=>!s.name)) return wizErr('Every seat needs a name.');
+      const seen = new Set();
+      for(const s of d.seats){
+        const k = s.name.toLowerCase();
+        if(seen.has(k)) return wizErr('Two seats share the name "' + s.name + '". Make them different.');
+        seen.add(k);
+      }
+      const takenIni = new Set(d.seats.filter(s=>s.initials).map(s=>s.initials));
+      d.seats.forEach(s=>{ if(!s.initials) s.initials = defaultInitials(s.name, takenIni); });
+      if(new Set(d.seats.map(s=>s.initials)).size !== d.seats.length) return wizErr('Each seat needs different initials.');
+    }
+    return true;
+  }
+  if(step === 'prices'){
+    if(!c.priceBases.length && !c.ticketTypes.length && !document.getElementById('wp-b-0')) return true;
+    c.priceBases.forEach((b,i)=>{
+      const el = document.getElementById(`wp-b-${i}`); if(el) b.label = el.value.trim();
+      const cu = document.getElementById(`wp-bc-${i}`); if(cu) b.cur = cu.value;
+    });
+    c.ticketTypes.forEach((t,j)=>{
+      const el = document.getElementById(`wp-t-${j}`); if(el) t.label = el.value.trim();
+      c.priceBases.forEach((b,i)=>{
+        const g = document.getElementById(`wp-g-${j}-${i}`);
+        if(g) t.prices[b.id] = Number(g.value) || 0;
+      });
+    });
+    if(validate){
+      if(!c.priceBases.length) return wizErr('Keep at least one price basis.');
+      if(!c.ticketTypes.length) return wizErr('Keep at least one ticket type.');
+      if(c.priceBases.some(b=>!b.label) || c.ticketTypes.some(t=>!t.label)) return wizErr('Give every price basis and ticket type a name.');
+    }
+    return true;
+  }
+  if(step === 'rivals'){
+    if(!document.getElementById('wr-text')) return true;
+    c.rivals = wv('wr-text').split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean);
+    c.rivalLabel = wv('wr-label').trim() || 'Big game';
+    c.exchangeName = wv('wr-ex').trim() || 'club exchange';
+    c.exchangeWindowDays = Math.max(1, Math.round(Number(wv('wr-win')) || 14));
+    c.totalGames = Math.max(0, Math.round(Number(wv('wr-total')) || 0));
+    c.phoneUses = { on:wchk('wr-phone-on'), min:Math.max(1, Math.round(Number(wv('wr-phone-min')) || 10)) };
+    return true;
+  }
+  if(step === 'fixtures'){
+    d.fixtures.forEach((f,k)=>{
+      const o = document.getElementById(`wf-opp-${k}`); if(!o) return;
+      f.opp = o.value.trim();
+      f.date = wv(`wf-date-${k}`);
+      const ko = wv(`wf-ko-${k}`).trim();
+      f.kickoff = /^tbc$/i.test(ko) ? '' : ko;
+    });
+    if(validate){
+      d.fixtures = d.fixtures.filter(f=>f.opp);
+    }
+    return true;
+  }
+  if(step === 'v1fetch'){ wiz.token = wv('wv-token').trim() || wiz.token; return true; }
+  if(step === 'v1review'){ if(wiz.v1x && document.getElementById('wr1-name')) wizCollectV1Review(); return true; }
+  if(step === 'storage'){
+    const m = document.querySelector('input[name="ws-mode"]:checked');
+    wiz.storageMode = m ? m.value : (wiz.storageMode || 'local');
+    wiz.token = wv('ws-token').trim() || wiz.token;
+    if(!validate) return true;
+    const key = wv('ws-key').trim();
+    if(key && !/^sk-ant-/.test(key)) return wizErr('That doesn\'t look like an Anthropic key (it should start with sk-ant-). Clear the box to skip.');
+    ckPut(CK.anthropicKey, key);
+    if(wiz.storageMode === 'github' && !cloudEnabled()){
+      if(!wiz.token) return wizErr('Paste your GitHub token, or choose "This browser only".');
+      try{
+        wizBusy('Creating your gist…');
+        wiz.gistId = await createGistNow(wiz.token);
+      }catch(e){
+        ckPut(CK.token, '');
+        return wizErr('Could not create the gist: ' + e.message);
+      }
+    }
+    const lu = wv('ws-lu'), lp = wv('ws-lp');
+    if(lu || lp){
+      const ok = await setAppLock('ws-lu','ws-lp');
+      if(!ok) return false;
+    }
+    return true;
+  }
+  return true;
+}
+function wizBusy(msg){ const el = document.getElementById('wizErr'); if(el) el.textContent = msg; }
+
+/* ---------- seats / prices / fixtures editing actions ---------- */
+function wizSeatAdd(){ wizCollect(false); wiz.d.seats.push({ id:'', name:'', initials:'', seatNo:'', cost:0 }); wizRender(); }
+function wizSeatDel(i){
+  wizCollect(false);
+  const s = wiz.d.seats[i];
+  if(s.id && !confirm('Remove "' + (s.name || 'this seat') + '" and everything recorded for it? This is applied when you finish.')) return;
+  wiz.d.seats.splice(i,1);
+  if(!wiz.d.seats.length) wiz.d.seats.push({ id:'', name:'', initials:'', seatNo:'', cost:0 });
+  wizRender();
+}
+let wizTmp = 0;
+function wizBaseAdd(){
+  wizCollect(false);
+  const c = wiz.d.config, id = 'new-' + (++wizTmp);
+  c.priceBases.push({ id, label:'', cur:'primary' });
+  c.ticketTypes.forEach(t=>{ t.prices[id] = 0; });
+  wizRender();
+}
+function wizBaseDel(i){
+  wizCollect(false);
+  const c = wiz.d.config;
+  if(c.priceBases.length <= 1) return wizErr('Keep at least one price basis.');
+  const [b] = c.priceBases.splice(i,1);
+  c.ticketTypes.forEach(t=>{ delete t.prices[b.id]; });
+  wizRender();
+}
+function wizTypeAdd(){
+  wizCollect(false);
+  const c = wiz.d.config, prices = {};
+  c.priceBases.forEach(b=>{ prices[b.id] = 0; });
+  c.ticketTypes.push({ id:'new-' + (++wizTmp), label:'', prices });
+  wizRender();
+}
+function wizTypeDel(j){
+  wizCollect(false);
+  const c = wiz.d.config;
+  if(c.ticketTypes.length <= 1) return wizErr('Keep at least one ticket type.');
+  c.ticketTypes.splice(j,1);
+  wizRender();
+}
+function wizPresetBig6(){
+  const club = (wv('wc-name') || wiz.d.config.club.name || '').trim().toLowerCase();
+  document.getElementById('wr-text').value = BIG6.filter(t=>t.toLowerCase() !== club && !(club && t.toLowerCase().includes(club))).join('\n');
+  document.getElementById('wr-label').value = 'Big 6';
+}
+function wizFixtureAdd(){
+  wizCollect(false);
+  wiz.d.fixtures.push({ id:'', opp:'', date:'', kickoff:'', koStatus:'provisional', score:'' });
+  wizRender();
+}
+function wizFixtureDel(k){ wizCollect(false); wiz.d.fixtures.splice(k,1); wizRender(); }
+function parseFixtureLines(text){
+  const out = [], bad = [];
+  String(text||'').split(/\r?\n/).forEach(line=>{
+    const raw = line.trim(); if(!raw) return;
+    const parts = raw.split(/[,\t;|]+/).map(x=>x.trim()).filter(Boolean);
+    let date = '', ko = '', opp = [];
+    parts.forEach(p=>{
+      let m;
+      if(!date && (m = p.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/))) date = `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+      else if(!date && (m = p.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2}|\d{4})$/))) date = `${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+      else if(!ko && (m = p.match(/^(\d{1,2})[:.](\d{2})$/))) ko = `${m[1].padStart(2,'0')}:${m[2]}`;
+      else if(/^(tbc|tba)$/i.test(p)) { /* kick-off not set yet */ }
+      else opp.push(p);
+    });
+    const name = opp.join(' ').replace(/^(v|vs\.?|v\.)\s+/i,'').trim();
+    if(!name){ bad.push(raw); return; }
+    if(date && isNaN(new Date(date + 'T12:00:00'))){ bad.push(raw); return; }
+    out.push({ opp:name, date, kickoff:ko });
+  });
+  return { out, bad };
+}
+function wizFixturesPaste(){
+  wizCollect(false);
+  const { out, bad } = parseFixtureLines(wv('wf-paste'));
+  out.forEach(f=>wiz.d.fixtures.push({ id:'', opp:f.opp, date:f.date, kickoff:f.kickoff, koStatus:'provisional', score:'' }));
+  wiz.d.fixtures.sort((a,b)=> (a.date||'9999').localeCompare(b.date||'9999'));
+  wizRender();
+  if(bad.length) wizErr('Skipped ' + bad.length + ' line' + (bad.length===1?'':'s') + ' I couldn\'t read: ' + bad.slice(0,2).join(' | '));
+  else if(out.length) showToast('Added ' + out.length);
+}
+
+/* ---------- commit the draft to live data ---------- */
+function wizCommit(){
+  const d = wiz.d, c = d.config;
+  if(!d.seats.length) return wizErr('Add at least one seat.');
+  // ids for new seats, bases, types, fixtures
+  const takenSeat = new Set(d.seats.filter(s=>s.id).map(s=>s.id));
+  d.seats.forEach(s=>{ if(!s.id) s.id = uniqueId(slugify(s.name), takenSeat); });
+  const remap = (list)=>{
+    const taken = new Set(list.filter(x=>!/^new-/.test(x.id)).map(x=>x.id));
+    const map = {};
+    list.forEach(x=>{ if(/^new-/.test(x.id)){ const nid = uniqueId(slugify(x.label), taken); map[x.id] = nid; x.id = nid; } });
+    return map;
+  };
+  const baseMap = remap(c.priceBases);
+  remap(c.ticketTypes);
+  c.ticketTypes.forEach(t=>{ Object.keys(baseMap).forEach(o=>{ if(o in t.prices){ t.prices[baseMap[o]] = t.prices[o]; delete t.prices[o]; } }); });
+  const takenFx = new Set(d.fixtures.filter(f=>f.id).map(f=>f.id));
+  let n = 1;
+  d.fixtures.forEach(f=>{ if(!f.id){ while(takenFx.has('f'+n)) n++; f.id = 'f'+n; takenFx.add(f.id); } });
+
+  const keepSeats = new Set(d.seats.map(s=>s.id)), keepFx = new Set(d.fixtures.map(f=>f.id));
+  Object.keys(assignments).forEach(fid=>{
+    if(!keepFx.has(fid)){ delete assignments[fid]; return; }
+    Object.keys(assignments[fid]).forEach(sid=>{ if(!keepSeats.has(sid)) delete assignments[fid][sid]; });
+  });
+  config = mergeConfig(c);
+  seats = d.seats.map(s=>({ id:s.id, name:s.name, initials:s.initials, seatNo:s.seatNo, cost:Number(s.cost)||0 }));
+  FIXTURES = d.fixtures.map(f=>({ id:f.id, opp:f.opp, date:f.date||'', kickoff:f.kickoff||'', koStatus:f.koStatus==='confirmed'?'confirmed':'provisional', score:f.score||'' }));
+  rebuildDerived();
+  FIXTURES.forEach(f=>ensureAssignment(f.id));
+  // price-basis / type ids that no longer exist on saved tickets fall back to the first one
+  const baseIds = new Set(config.priceBases.map(b=>b.id)), typeIds = new Set(config.ticketTypes.map(t=>t.id));
+  FIXTURES.forEach(f=>SEATS.forEach(s=>{
+    const a = assignments[f.id][s];
+    if(a.ticketType && !typeIds.has(a.ticketType)) a.ticketType = config.ticketTypes[0].id;
+    if(a.priceBasis && !baseIds.has(a.priceBasis)) a.priceBasis = config.priceBases[0].id;
+  }));
+  needsSetup = false;
+  applyTheme();
+  saveAll();
+  render();
+  return true;
+}
+
+/* ---------- connect to existing v2 gist ---------- */
+async function wizConnect(){
+  const token = wv('wc-token').trim(), id = normaliseGistId(wv('wc-gist'));
+  if(!token || !id) return wizErr('Both a token and a gist ID are needed.');
+  wizBusy('Connecting…');
+  ckPut(CK.token, token); ckPut(CK.gist, id); ckPut(CK.stamp, '');
+  const ok = await cloudPull({});
+  if(!ok){ ckPut(CK.token,''); ckPut(CK.gist,''); return wizErr('Could not connect: ' + cloudLastError); }
+  closeSetup();
+  showToast('Connected');
+}
+
+/* ---------- v1 import path ---------- */
+async function wizReadV1(){
+  const token = wv('wv-token').trim(), id = normaliseGistId(wv('wv-gist'));
+  if(!token || !id) return wizErr('Both a token and the old gist ID are needed.');
+  wiz.token = token;
+  try{
+    wizBusy('Reading the old gist…');
+    const p = await fetchV1Gist(token, id);
+    if(!Array.isArray(p.fixtureSnapshot) || !p.fixtureSnapshot.length) throw new Error('that copy has no fixture list. Open the old app once (v1.35 or later) so it syncs, then try again.');
+    wiz.v1 = p;
+  }catch(e){
+    return wizErr('Could not read it: ' + e.message);
+  }
+  const isCity = p => p && p.app === 'mancity-season-tickets';
+  const names = wiz.v1.seats || [];
+  const taken = new Set();
+  const seatsX = {};
+  names.forEach(n=>{ seatsX[n] = { initials:defaultInitials(n, taken), seatNo:'' }; });
+  wiz.v1x = {
+    club: isCity(wiz.v1) ? { name:'Manchester City', short:'City' } : { name:'', short:'' },
+    venue: { stadium:'', stand:'', block:'', row:'' },
+    seats: seatsX
+  };
+  return true;
+}
+function wizCollectV1Review(){
+  const r = wiz.v1x, names = wiz.v1.seats || [];
+  r.club = { name:wv('wr1-name').trim(), short:wv('wr1-short').trim() };
+  r.venue = { stadium:wv('wr1-stadium').trim(), stand:wv('wr1-stand').trim(), block:wv('wr1-block').trim(), row:wv('wr1-row').trim() };
+  names.forEach((n,i)=>{ r.seats[n] = { initials:wv(`wr1-ini-${i}`).trim().toUpperCase(), seatNo:wv(`wr1-no-${i}`).trim() }; });
+}
+function wizImportV1(){
+  wizCollectV1Review();
+  const r = wiz.v1x;
+  if(!r.club.name) return wizErr('Enter the club name.');
+  if(!r.club.short) r.club.short = r.club.name;
+  const ini = Object.values(r.seats).map(s=>s.initials);
+  if(ini.some(x=>!x) || new Set(ini).size !== ini.length) return wizErr('Each seat needs its own initials.');
+  importV1Payload(wiz.v1, r);
+  wiz.d = draftFromState();
+  wiz.mode = 'new';
+  return true;
+}
 
 function initApp(){
   document.getElementById('appVersion').textContent = 'v' + APP_VERSION;

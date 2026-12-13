@@ -1,4 +1,4 @@
-const { JSDOM } = require('jsdom');
+let JSDOM; try{ ({ JSDOM } = require('jsdom')); }catch(e){ ({ JSDOM } = require(process.env.JSDOM_PATH || '/home/claude/work/test/node_modules/jsdom')); }
 const fs = require('fs');
 const nodeCrypto = require('crypto');
 
