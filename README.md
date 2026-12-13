@@ -52,6 +52,10 @@ If you used `MCFC_tickets` v1.35 or later with Cloud sync, SeatKeeper can import
 
 v1 backup files cannot be imported (they have no fixture list). SeatKeeper keeps its own storage keys (`sk:`), so running both on the same `github.io` address does not mix the data.
 
+## Help
+
+Settings → **Help & user guide** opens the full in-app user guide. Settings → **View changelog** lists recent changes in plain language.
+
 ## Other features
 
 Contacts with bulk-apply, fee-paid tracking, an A4 availability flyer (one page, all fixtures, date-coded file name), an A4 season print, eight seat statuses (pending, attending, guest, listed, sold, unused, exchanged, transferred), an exchange-alert banner (a fixture is close and a seat is still Pending) with your own window, a fixture check helper, and an in-app lock.

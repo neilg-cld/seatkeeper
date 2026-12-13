@@ -69,6 +69,11 @@
     font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--sky);
     font-weight:600; margin:0 0 4px;
   }
+  .help-body details{border:1px solid var(--line); border-radius:10px; margin:0 0 8px; background:var(--card);}
+  .help-body summary{cursor:pointer; padding:10px 12px; font-weight:600; font-size:14px;}
+  .help-body .hb{padding:0 12px 10px; font-size:13px; line-height:1.55;}
+  .help-body .hb ul, .help-body .hb ol{margin:6px 0 6px 18px; padding:0;}
+  .help-body .hb p{margin:6px 0;}
   .brand-row{display:flex; align-items:center; gap:10px; margin:2px 0 0;}
   .brand-logo{width:44px; height:44px; border-radius:10px; flex:none; box-shadow:0 0 0 1px rgba(255,255,255,0.18);}
   .lock-brand{display:flex; align-items:center; gap:10px; margin:0 0 20px;}
@@ -644,6 +649,10 @@
 </div>
 
 <!-- Changelog modal -->
+<div class="overlay" id="helpOverlay">
+  <div class="modal" id="helpModal"></div>
+</div>
+
 <div class="overlay" id="changelogOverlay">
   <div class="modal" id="changelogModal"></div>
 </div>
@@ -675,30 +684,31 @@
    instead of a comment that drifts out of sync with the real thing.
    ===================================================================== */
 const CHANGELOG = [
+  {version:'2.6.0', date:'2026-12-13', notes:[
+    'Added: a Help page with the full user guide (Settings → Help & user guide).',
+    'Changed: this changelog now lists the main changes in plain language.',
+    'Fixed: some on-screen instructions pointed to the wrong place.'
+  ]},
   {version:'2.5.0', date:'2026-12-13', notes:[
-    'The SeatKeeper name and ticket-and-football logo now show in the header and on the lock screen. The club name moves to the subtitle, the browser tab title and the footer. Season printouts and the flyer keep the club name as their title.'
+    'Changed: the SeatKeeper name and logo now appear on the home page and lock screen, with your club name beneath.'
   ]},
   {version:'2.4.0', date:'2026-12-13', notes:[
-    'New app icon: a tilted ticket with a football.'
+    'Changed: new app icon.'
   ]},
   {version:'2.3.0', date:'2026-12-13', notes:[
-    'This-device-only mode now reminds you to export a backup every 14 days (not shown when Cloud sync is on). The reminder can be put off for a week.',
-    'The app asks the browser to keep its data from being cleared automatically (best effort).'
+    'Added: a reminder to back up your data every 14 days when you are not using Cloud sync.'
   ]},
   {version:'2.2.0', date:'2026-12-13', notes:[
-    'Fixture check: a new manual section lists every fixture so you can correct dates and kick-off times and tick Confirmed by hand, with Tick all. It needs no AI key.'
+    'Added: confirm fixture dates and kick-off times by hand, with no AI needed.'
   ]},
   {version:'2.1.0', date:'2026-12-13', notes:[
-    'Push notifications (ntfy and the GitHub Actions reminders) are removed. The in-app exchange alert banner and its alert window setting stay.',
-    'AI help now works with Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini): pick a provider and model, or type any model ID. Keys, provider and model stay on the device.',
-    'Fixture search starts with premierleague.com for Premier League clubs, and the default Claude model is now Sonnet 5.5.',
-    'Check now always runs. With no fixtures loaded it builds the season\'s home list for you to review and add.'
+    'Added: AI help now works with Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini).',
+    'Added: "Check for fixture updates" can build your fixture list when you have none, starting with the Premier League site for Premier League clubs.',
+    'Removed: phone push notifications. The in-app alert on the home page stays.'
   ]},
   {version:'2.0.0', date:'2026-12-13', notes:[
-    'SeatKeeper: a club-neutral, multi-user season-ticket tracker, built from a single-club tracker (v1.39.0). Breaking data-structure change, so this is a new major version.',
-    'Everything that was hardcoded is now data in your own cloud copy: club, season, venue text, seats (any number, names, initials, seat numbers, annual cost), ticket types and prices, currencies, rival list, fixtures, contacts and colour scheme.',
-    'Fixtures, kick-off times, results and confirmed/provisional flags now live on each fixture record. The old fixtureOverrides patch layer is gone.',
-    'Old v1.x cloud copies can be imported: Settings → Cloud sync → Import from an old v1.x copy. The old gist is only read, never changed.'
+    'Added: SeatKeeper for any club, with a setup guide for your club, colours, seats, prices and fixtures.',
+    'Added: store your data on this device only, or sync it between devices with your own free GitHub account.'
   ]}
 ];
 const APP_VERSION = CHANGELOG[0].version;
@@ -1140,7 +1150,7 @@ async function readGistPayload(gist){
 }
 // A SeatKeeper (schema 2) payload only. v1.x data is imported through importV1Payload, never pulled in place.
 function checkV2(parsed){
-  if(isV1Payload(parsed)) throw new Error('that gist holds data from the old v1.x app — use "Import from an old v1.x copy" instead');
+  if(isV1Payload(parsed)) throw new Error('that gist holds data from the old v1.x app — use the first-time setup (Connect existing data) to import it instead');
   if(!parsed || parsed.schema !== SCHEMA || !isObj(parsed.config) || !Array.isArray(parsed.seats) || !Array.isArray(parsed.fixtures))
     throw new Error('that gist isn\'t SeatKeeper data');
   return parsed;
@@ -2081,11 +2091,11 @@ async function aiRequest(prompt, maxTokens, opts){
 
 function aiErrorMessage(e){
   const I = aiInfo(), n = I.name;
-  if(e.code === 'no-key') return 'No API key saved: add one under Settings → Fixture check.';
-  if(e.code === 'bad-key') return 'That ' + n + ' API key was rejected: check or replace it under Settings → Fixture check. (' + (e.message || '') + ')';
+  if(e.code === 'no-key') return 'No API key saved: add one under "AI provider, key and model" in Check for fixture updates.';
+  if(e.code === 'bad-key') return 'That ' + n + ' API key was rejected: check or replace it under "AI provider, key and model" in Check for fixture updates. (' + (e.message || '') + ')';
   if(e.code === 'no-credit') return 'Your ' + n + ' account has no credit or quota left (' + I.site + '). Top it up, then try again.';
   if(e.code === 'rate-limited') return 'Rate limited: wait a minute and try again.';
-  if(e.code === 'bad-model') return 'The model "' + aiModelId() + '" was not accepted. Pick another model under Settings → Fixture check, or type an exact model ID from ' + I.site + '. (' + (e.message || '') + ')';
+  if(e.code === 'bad-model') return 'The model "' + aiModelId() + '" was not accepted. Pick another model under "AI provider, key and model" in Check for fixture updates, or type an exact model ID from ' + I.site + '. (' + (e.message || '') + ')';
   if(e.code === 'timeout') return 'Timed out: try again.';
   return e.message || 'Something went wrong.';
 }
@@ -3144,7 +3154,7 @@ function openSettings(){
 
     <div class="settings-section" style="display:flex; justify-content:space-between; align-items:center;">
       <span style="font-size:12px; color:var(--ink-soft);">SeatKeeper${config.club.name ? ' · ' + esc(config.club.name) : ''} · <span class="mono">v${APP_VERSION}</span></span>
-      <button type="button" class="backup-btn" onclick="openChangelog()">📋 View changelog</button>
+      <span style="display:flex; gap:8px; flex-wrap:wrap;"><button type="button" class="backup-btn" onclick="openHelp()">❓ Help &amp; user guide</button><button type="button" class="backup-btn" onclick="openChangelog()">📋 View changelog</button></span>
     </div>
 
     <div class="settings-section">
@@ -3266,7 +3276,7 @@ function openSettings(){
 
     <div class="settings-section">
       <h3>Backup</h3>
-      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Especially worth doing since data lives in this browser only (see footer) — a backup file protects you if you clear browser data or switch device.</p>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">If you are not using Cloud sync, your data lives in this browser only. A backup file protects you if you clear browser data or switch device.</p>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="backup-btn" onclick="exportBackup()">⬇ Export backup</button>
         <button type="button" class="backup-btn" onclick="document.getElementById('importFileInput').click()">⬆ Import backup</button>
@@ -3311,6 +3321,128 @@ function closeSettings(){
 }
 
 /* ================= CHANGELOG VIEWER ================= */
+/* ================= HELP / USER GUIDE ================= */
+function helpSections(){
+  const ex = esc(config.exchangeName || 'club exchange'), club = esc(clubShort()), cur = esc(config.currency.symbol);
+  const phone = config.phoneUses.on ? `<li><strong>Match access this season.</strong> Counts how many times each ticket has been used on a phone (Attending, Guest or Sold), against the minimum of ${config.phoneUses.min}.</li>` : '';
+  return [
+  ['What SeatKeeper does', `
+    <p>SeatKeeper keeps track of every home game for your season tickets: who uses each seat, what happens to the tickets you cannot use, and what the season really costs you once you have recovered some of the money. It works for any club and any number of seats.</p>
+    <p>Your data stays in your own browser, and you can also keep a copy in your own private cloud space so it appears on every device. Nothing is sent to the people who made SeatKeeper.</p>`, true],
+  ['The home screen', `
+    <ul>
+      <li><strong>Header.</strong> Shows your club, season, number of home fixtures and stadium. <em>Settings</em>, <em>Print</em> and <em>Share available</em> sit underneath. The version number is at the bottom right.</li>
+      <li><strong>Fixtures bar.</strong> Shows when fixtures and results were last checked, with a <em>Check for fixture updates</em> button.</li>
+      <li><strong>Banners.</strong> An <em>Action needed</em> box appears when a game is close and a seat is still Pending. A <em>Back up your data</em> box appears if you are not using Cloud sync (see Keeping your data safe).</li>
+      <li><strong>Totals.</strong> <em>Total Outlay</em> is what the season tickets cost you, <em>Recovered</em> is what you have got back, and <em>Net Cost</em> is the difference.</li>
+      ${phone}
+      <li><strong>Tabs.</strong> <em>All</em> games, <em>Upcoming</em> games, <em>For sale</em> (games with a ticket Listed) and <em>Needs action</em> (upcoming games with a seat still Pending).</li>
+      <li><strong>Fixture list.</strong> Coloured dots show each seat's status. Tap a game to open it. Games with a "provisional" kick-off may still move.</li>
+    </ul>`],
+  ['Setting up your season', `
+    <p>The first time you open the app, the setup guide asks for your club, colours, seats, prices and fixtures. You can change any of it later in <strong>Settings → Edit club, seats &amp; prices</strong>:</p>
+    <ul>
+      <li><strong>Club and colours.</strong> Pick your club for ready-made colours, or set your own. The app keeps text readable on any colour.</li>
+      <li><strong>Venue.</strong> Stadium, stand, block and row. These are shown in the header and on printouts.</li>
+      <li><strong>Seats.</strong> Any number. Each has a name, initials, seat number and annual cost.</li>
+      <li><strong>Currency, ticket types and price guide.</strong> The resale price guide helps you price a ticket you sell yourself.</li>
+      <li><strong>Big-game opponents.</strong> Marks the games you want to stand out.</li>
+      <li><strong>Fixtures.</strong> See the next section.</li>
+    </ul>
+    <p>In <strong>Settings</strong> itself you can also change each seat holder's annual cost, the total number of home games, the season label (change it when the season rolls over) and the resale price guide. Press <em>Save settings</em> to keep your changes.</p>`],
+  ['Fixtures and checking for changes', `
+    <p><strong>Adding fixtures.</strong> Type or paste them one per line during setup (or later in <em>Edit club, seats &amp; prices</em>), or let AI build the list for you (see AI help). Always compare an AI-built list with your club's official fixture list.</p>
+    <p><strong>Check for fixture updates</strong> (button on the home screen) has three parts:</p>
+    <ol>
+      <li><em>Check now</em> uses AI with web search (needs your own key). It looks for changed dates, kick-off times and missing results, and shows what it found for you to review before anything is changed. If you have no fixtures yet, it builds the season's list instead and asks you to confirm before adding. Premier League clubs are checked against the Premier League website first.</li>
+      <li><em>Review &amp; apply</em> lets you paste or upload an update file instead.</li>
+      <li><em>Confirm dates and kick-offs by hand</em> needs no AI. Correct any date or kick-off time, tick <em>Confirmed</em> once the club or league has confirmed it, then <em>Save changes</em>. <em>Tick all</em> is handy near the start of the season.</li>
+    </ol>
+    <p><strong>Provisional or confirmed?</strong> Kick-off times are often moved for television. <em>Provisional</em> means it may still change. Fixtures added by AI start as provisional. A played game with no score is picked up by the next check, so run it once to add the fixtures and again to fill in results.</p>
+    <p>You can also open one game and change its date, kick-off or Provisional/Confirmed setting there.</p>`],
+  ['Recording what happens to each ticket', `
+    <p>Tap a game to open it. Each seat has its own card where you choose a status. Tick <em>Select multiple seats to apply the same status at once</em> to set several seats together, then press <em>Save</em>.</p>
+    <ul>
+      <li><strong>Pending</strong>: nothing decided yet. This is the starting status.</li>
+      <li><strong>Attending</strong>: the seat holder is going.</li>
+      <li><strong>Guest</strong>: someone else is using the seat informally. A fee is optional.</li>
+      <li><strong>Listed</strong>: you have put the ticket on the ${ex} and are waiting to see if it sells.</li>
+      <li><strong>Exchanged</strong>: it sold on the ${ex}. It is valued at the seat's season cost divided by the total home games.</li>
+      <li><strong>Sold</strong>: you sold it privately. You enter the price, and the resale price guide helps.</li>
+      <li><strong>Transferred</strong>: passed to someone else for one game through the club. A fee is optional.</li>
+      <li><strong>Unused</strong>: nobody used it and it was not sold, so nothing is recovered.</li>
+    </ul>
+    <p>For Guest, Sold and Transferred, choose a person from your contacts or type a name. If there is a fee or price, enter it and tick <em>Paid</em> once you have been paid. The home list shows who has each ticket and whether they have paid.</p>`],
+  ['How the money works', `
+    <ul>
+      <li><strong>Total Outlay</strong> is the sum of the annual costs of all seats (${cur}).</li>
+      <li><strong>Recovered</strong> adds up: the price of each Sold ticket, the value of each Exchanged ticket, and any fee you entered on Guest or Transferred tickets. Pending, Attending, Listed and Unused tickets add nothing.</li>
+      <li><strong>Net Cost</strong> is Total Outlay minus Recovered.</li>
+      <li>Fees count as soon as you enter them. The <em>Paid</em> tick is there so you can see who still owes you.</li>
+      ${config.secondary.on ? `<li>Some prices are in ${esc(config.secondary.code)}. The app cannot look up a live rate, so check the rate once a year and update it in Settings.</li>` : ''}
+    </ul>`],
+  ['Alerts', `
+    <p>When a game is within the alert window and a seat is still Pending, an <em>Action needed</em> box appears at the top of the home screen. Use <em>Mark Listed</em> to list it straight away, or tap the game to decide who is going. Change the window (1 to 60 days, 14 by default) in <strong>Settings → Exchange alert</strong>.</p>
+    <p>SeatKeeper does not send notifications to your phone. The alerts show when you open the app. The <em>Needs action</em> tab is a quick list of upcoming games with a Pending seat.</p>`],
+  ['Sharing and printing', `
+    <ul>
+      <li><strong>Share available</strong> makes a one-page A4 flyer of every fixture, showing where tickets are available and asking people to text your number to reserve one. Set your number in <strong>Settings → Sharing</strong>. Choose <em>Save as PDF</em> in the print window to get a file.</li>
+      <li><strong>Print</strong> makes an A4 season sheet of all fixtures and seats.</li>
+    </ul>`],
+  ['Contacts', `
+    <p>Add the people you regularly give tickets to under <strong>Settings → Contacts</strong> (name and phone). You can then pick them from a list on any ticket instead of typing. On some Android phones a <em>Pick from device</em> button appears. Contacts are personal data: they are kept only in your own copy of the data, and it is polite to tell people you have saved their number.</p>`],
+  ['Keeping your data safe', `
+    <p><strong>This device only.</strong> Your data lives in this browser. Clearing browser data, or Safari on an iPhone after about a week unopened, can erase it. Use <strong>Settings → Backup → Export backup</strong> to save a file somewhere safe, and <em>Import backup</em> to restore it. The app reminds you every 14 days.</p>
+    <p><strong>Cloud sync.</strong> Keeps one copy in a secret page ("gist") in your own free GitHub account, so every device shows the same data and a lost phone does not lose your season.</p>
+    <ol>
+      <li>Create a GitHub personal access token that allows <em>Gists: read and write</em> and nothing else.</li>
+      <li>In <strong>Settings → Cloud sync</strong>, paste the token and press <em>Create gist &amp; upload this device's data</em>.</li>
+      <li>On another device, paste the same token and the gist ID (use <em>Copy gist ID</em> on the first device), then press <em>Connect to existing gist</em>.</li>
+    </ol>
+    <p>Changes are sent automatically and the latest copy is fetched each time the app opens. <em>Pull now</em> and <em>Push now</em> do it on demand. If another device has newer data, the app warns you instead of overwriting it. The token stays on each device only. A secret gist is unlisted, not private: anyone who has its address can read it, so keep it to yourself.</p>
+    <p><strong>Coming from the old Man City tracker (v1.35 or later)?</strong> Choose <em>Connect existing data</em> in the first-time setup.</p>`],
+  ['AI help (optional)', `
+    <p>AI can suggest club colours, build your fixture list and check for changes. It uses your own account with <strong>Anthropic (Claude)</strong>, <strong>OpenAI (ChatGPT)</strong> or <strong>Google (Gemini)</strong>, billed by them to you (a few cents per use). Nothing works through us.</p>
+    <ul>
+      <li>Set it up during setup, or in <em>Check for fixture updates</em> under <em>AI provider, key and model</em>. Pick a provider, paste a key from that provider's website, and choose a model (or type any model name the provider accepts). The model must be able to search the web.</li>
+      <li>The key, provider and model stay on that device only. They are never saved in backups or your cloud copy, so enter them again on each device.</li>
+      <li>AI can be wrong. Treat its results as something to check against your club's official site.</li>
+    </ul>`],
+  ['App lock', `
+    <p><strong>Settings → App lock</strong> asks for a username and password when the app opens, so a casual look over your phone does not show your tickets. It is set per device and is a deterrent only, not strong security. If you forget it, the only way back in is to clear this site's data in your browser, which also removes data that is not in Cloud sync or a backup. Take a backup first.</p>`],
+  ['Install on your phone', `
+    <ul>
+      <li><strong>iPhone or iPad.</strong> Open the app in Safari, tap Share, then <em>Add to Home Screen</em>.</li>
+      <li><strong>Android.</strong> In Chrome, open the menu, then <em>Install app</em> or <em>Add to Home screen</em>.</li>
+    </ul>
+    <p>The installed app keeps its own settings, so use Cloud sync (or a backup) to bring your data across. To see a new icon after an update, remove the shortcut and add it again.</p>`],
+  ['Troubleshooting', `
+    <ul>
+      <li><strong>"Key rejected".</strong> Check the provider matches the key, then paste it again.</li>
+      <li><strong>"No credit or quota".</strong> Top up your account with that provider.</li>
+      <li><strong>"Model not accepted".</strong> Choose a listed model, or type the exact model name from the provider's website.</li>
+      <li><strong>"Timed out" or an odd result.</strong> Try again. If it keeps happening, use <em>Confirm dates and kick-offs by hand</em>.</li>
+      <li><strong>Missing data on a new device.</strong> Connect Cloud sync on the new device with the same token and gist ID. A copy added to the home screen does not share data with the same app opened in a browser tab.</li>
+      <li><strong>Cloud sync warns about newer data.</strong> Use <em>Pull now</em> to take the cloud copy, or <em>Push now</em> to replace it with this device's copy. Check which is right first.</li>
+      <li><strong>App looks out of date.</strong> Close it fully and reopen it. An installed copy may need to be reopened twice.</li>
+    </ul>`],
+  ['Your privacy', `
+    <p>There is no SeatKeeper server or account. Your data is in your browser and, if you turn on Cloud sync, in your own GitHub gist. When you use AI help, your request (club name, season and fixtures) goes straight from your device to the provider you chose. Contacts and seat names are stored only in your own copy.</p>`]
+  ];
+}
+function openHelp(){
+  const modal = document.getElementById('helpModal');
+  modal.innerHTML = `
+    <div class="modal-head">
+      <div><h2>Help &amp; user guide</h2><div class="mh-meta">SeatKeeper v${APP_VERSION}</div></div>
+      <button class="close-x" onclick="closeHelp()">✕</button>
+    </div>
+    <div class="help-body">
+      ${helpSections().map(([t,h,open])=>`<details ${open ? 'open' : ''}><summary>${esc(t)}</summary><div class="hb">${h}</div></details>`).join('')}
+    </div>`;
+  document.getElementById('helpOverlay').classList.add('show');
+}
+function closeHelp(){ document.getElementById('helpOverlay').classList.remove('show'); }
 function openChangelog(){
   const modal = document.getElementById('changelogModal');
   modal.innerHTML = `
@@ -3325,7 +3457,7 @@ function openChangelog(){
       ${CHANGELOG.map(entry=>`
         <div class="cl-entry">
           <div class="cl-entry-head"><strong>v${entry.version}</strong><span>${entry.date}</span></div>
-          <ul>${entry.notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+          <ul>${entry.notes.map(n=>`<li>${n.replace(/^(Added|Changed|Removed|Fixed):/, '<strong>$1</strong>:')}</li>`).join('')}</ul>
         </div>
       `).join('')}
     </div>
@@ -3370,7 +3502,7 @@ function importBackup(file){
       return;
     }
     if(isV1Payload(parsed)){
-      if(statusEl) statusEl.textContent = 'That is a backup from the old v1.x app, which has no fixture list. Use Cloud sync → Import from an old v1.x copy instead.';
+      if(statusEl) statusEl.textContent = 'That is a backup from the old v1.x app, which has no fixture list. Use the first-time setup (Connect existing data) to import the old copy instead.';
       showToast('Old v1.x backup — see note');
       return;
     }
