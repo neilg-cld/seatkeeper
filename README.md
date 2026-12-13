@@ -66,6 +66,25 @@ The lock is a **deterrent only**: it stops a casual look over your shoulder, not
 
 `index.html` (the whole app, no build step, no external scripts), `manifest.json`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, and `tests/` (optional, for developers: `node tests/t1_migration.js index.html`).
 
+## Privacy
+
+- SeatKeeper has no server and no accounts. Nothing you enter is sent to the author or collected by anyone running the site.
+- Your data is stored in your own browser on your own device. If you turn on Cloud sync, it is also stored in a secret gist in your own GitHub account.
+- A secret gist is unlisted, not private: anyone with its address can read it. Keep the address to yourself.
+- AI features are optional. If you use them, your request (club name, season and fixtures) goes directly from your device to the provider you chose (Anthropic, OpenAI or Google), under your own account and their terms. Your key stays on that device and is never synced or backed up.
+- Seat names, contacts and phone numbers are personal data. They are kept only in your own copy. Tell people if you save their number.
+
+## Using a shared copy
+
+If someone gives you a link to a hosted copy, you can use it as it is. Your data stays in your own browser and is not visible to the person who hosts it or to other users. Two things to know:
+
+- Everyone using the same link gets updates when the host publishes them.
+- Local-only data can be lost if browser data is cleared. Use Settings → Backup or Cloud sync.
+
+For your own copy, follow the Quick start above.
+
 ## Licence and data
 
 Use it freely for your own tickets. Club names and colours are used only as plain text and approximate palettes; no club is affiliated with or endorses this app.
+
+The app is provided as it is, with no warranty. Dates, kick-off times and results come from you or from AI and can be wrong, so check them against your club's official site. SeatKeeper is a personal record-keeping tool. It does not hold or process payments.
