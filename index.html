@@ -667,6 +667,9 @@
    instead of a comment that drifts out of sync with the real thing.
    ===================================================================== */
 const CHANGELOG = [
+  {version:'2.2.0', date:'2026-12-13', notes:[
+    'Fixture check: a new manual section lists every fixture so you can correct dates and kick-off times and tick Confirmed by hand, with Tick all. It needs no AI key.'
+  ]},
   {version:'2.1.0', date:'2026-12-13', notes:[
     'Push notifications (ntfy and the GitHub Actions reminders) are removed. The in-app exchange alert banner and its alert window setting stay.',
     'AI help now works with Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini): pick a provider and model, or type any model ID. Keys, provider and model stay on the device.',
@@ -1822,11 +1825,60 @@ function openFixtureUpdateFlow(){
       <a href="#" onclick="checkForUpdates(); return false;" style="font-size:12px;color:var(--sky-deep);">📋 Copy prompt for an AI chat</a>
     </div>
 
+    <div class="settings-section">
+      <h3>3. Confirm dates and kick-offs by hand <span class="default-pill">No AI needed</span></h3>
+      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Compare with the official fixture list, correct any date or kick-off time, and tick <strong>Confirmed</strong> once the club or league has confirmed it (no "subject to change"). Fixtures built by AI start as provisional.</p>
+      <div id="mfWrap">${manualFixturesHTML()}</div>
+    </div>
+
     <div class="modal-footer">
       <button class="save-btn" onclick="applyFixtureImport()">Apply update</button>
     </div>
   `;
   document.getElementById('fixtureImportOverlay').classList.add('show');
+}
+
+/* ---------- manual date / kick-off / confirmed control (works without any AI key) ---------- */
+function manualFixturesHTML(){
+  if(!FIXTURES.length) return '<p style="font-size:12px;color:var(--ink-soft);margin:0;">No fixtures yet. Add them under Settings → Edit club, seats &amp; prices, or use <strong>Check now</strong> above.</p>';
+  const rows = FIXTURES.map(f=>`<tr data-fid="${esc(f.id)}">
+      <td style="padding:3px 6px 3px 0;">${esc(f.opp)}</td>
+      <td style="padding:3px 4px;"><input type="date" class="mf-date" value="${esc(f.date || '')}" style="width:9.5em;"></td>
+      <td style="padding:3px 4px;"><input type="time" class="mf-ko" value="${esc(/^\d{2}:\d{2}$/.test(f.kickoff || '') ? f.kickoff : '')}" style="width:6.5em;"></td>
+      <td style="padding:3px 0 3px 4px;text-align:center;"><input type="checkbox" class="mf-conf" ${f.koStatus === 'confirmed' ? 'checked' : ''}></td>
+    </tr>`).join('');
+  return `<div style="max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 8px;">
+      <table style="width:100%;border-collapse:collapse;font-size:12px;">
+        <thead><tr style="text-align:left;color:var(--ink-soft);"><th>Opponent</th><th>Date</th><th>Kick-off</th><th style="text-align:center;">Confirmed</th></tr></thead>
+        <tbody id="mfBody">${rows}</tbody>
+      </table>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+      <button type="button" class="backup-btn" onclick="manualTickAll(true)">Tick all</button>
+      <button type="button" class="backup-btn" onclick="manualTickAll(false)">Untick all</button>
+      <button type="button" class="backup-btn" onclick="saveManualFixtures()">💾 Save changes</button>
+    </div>`;
+}
+function manualTickAll(v){ document.querySelectorAll('#mfBody .mf-conf').forEach(c=>{ c.checked = !!v; }); }
+function saveManualFixtures(){
+  const rows = [...document.querySelectorAll('#mfBody tr')];
+  const edits = [];
+  for(const tr of rows){
+    const f = fixtureById(tr.getAttribute('data-fid')); if(!f) continue;
+    const date = tr.querySelector('.mf-date').value, ko = tr.querySelector('.mf-ko').value;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return showToast('Every fixture needs a date (' + f.opp + ')');
+    edits.push({ f, date, ko, conf:tr.querySelector('.mf-conf').checked });
+  }
+  let changed = 0;
+  edits.forEach(e=>{
+    const status = e.conf ? 'confirmed' : 'provisional';
+    if(e.f.date !== e.date || (e.f.kickoff || '') !== e.ko || e.f.koStatus !== status) changed++;
+    e.f.date = e.date; e.f.kickoff = e.ko; e.f.koStatus = status;
+  });
+  if(!changed) return showToast('No changes to save');
+  rebuildDerived(); saveSettings(); render();
+  showToast(changed + ' fixture' + (changed === 1 ? '' : 's') + ' updated');
+  const wrap = document.getElementById('mfWrap'); if(wrap) wrap.innerHTML = manualFixturesHTML();
 }
 function closeFixtureImport(){
   document.getElementById('fixtureImportOverlay').classList.remove('show');
