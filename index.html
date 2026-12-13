@@ -667,6 +667,12 @@
    instead of a comment that drifts out of sync with the real thing.
    ===================================================================== */
 const CHANGELOG = [
+  {version:'2.1.0', date:'2026-12-13', notes:[
+    'Push notifications (ntfy and the GitHub Actions reminders) are removed. The in-app exchange alert banner and its alert window setting stay.',
+    'AI help now works with Anthropic (Claude), OpenAI (ChatGPT) or Google (Gemini): pick a provider and model, or type any model ID. Keys, provider and model stay on the device.',
+    'Fixture search starts with premierleague.com for Premier League clubs, and the default Claude model is now Sonnet 5.5.',
+    'Check now always runs. With no fixtures loaded it builds the season\'s home list for you to review and add.'
+  ]},
   {version:'2.0.0', date:'2026-12-13', notes:[
     'SeatKeeper: a club-neutral, multi-user season-ticket tracker, built from a single-club tracker (v1.39.0). Breaking data-structure change, so this is a new major version.',
     'Everything that was hardcoded is now data in your own cloud copy: club, season, venue text, seats (any number, names, initials, seat numbers, annual cost), ticket types and prices, currencies, rival list, fixtures, contacts and colour scheme.',
@@ -2075,7 +2081,7 @@ function buildFixtureCheckPrompt(instruction){
   return `Check for ${club} ${config.season} men's first-team HOME fixture changes (postponements, kick-off time confirmations) and results, compared to what I already have below (last checked ${settings.fixtureDataCheckedOn || 'never'}). Today is ${now.toISOString().slice(0,10)}.
 
 Only these fixtures are within range to plausibly have new information (played with no result recorded yet: find the final score; or within the next ~10 weeks, since TV selections for anything further out haven't been made yet, so don't spend time on fixtures outside this list):
-${fixtureTable}
+${fixtureTable || '(none of my fixtures is in range right now: only report anything that has changed for fixtures I have listed, otherwise return no updates)'}
 
 Check TWO kinds of source, not just one:
 1. ${isPLClub(club) ? 'The official Premier League website (premierleague.com), starting with its fixtures page for ' + club + ', and ' + club + '\'s own official website' : club + '\'s own official website and the competition\'s official site'}. These are the only sources that can confirm a fixture (see below).
@@ -2096,6 +2102,60 @@ Only include a fixture in "updates" if something actually changed since what I g
 // Drives the boxed status/results display — replaces a single subtle grey line with a
 // defined, colour-coded box so progress, success, and failure are unmistakable rather
 // than easy to miss. kind: 'progress' | 'success' | 'review' | 'failure'.
+let pendingAiFixtures = [];
+async function buildListViaCheck(btn){
+  if(btn) btn.disabled = true;
+  const club = config.club.name || '';
+  if(!club){ showCheckStatus('failure', '✕ No club name', 'Add your club name under Settings → Edit club, seats & prices first.', true); if(btn) btn.disabled = false; return; }
+  let maxTokens = 3500, instruction = '', lastError = null;
+  for(let attempt = 1; attempt <= 3; attempt++){
+    try{
+      showCheckStatus('progress', attempt === 1 ? 'No fixtures yet: building your list…' : 'Retrying: attempt ' + attempt + ' of 3',
+        'Asking ' + aiName() + ' to search the web for ' + esc(club) + '\'s ' + esc(config.season) + ' home fixtures (this can take a minute)…', false);
+      const { text } = await aiRequest(buildFixtureBuildPrompt(club, config.season, '', instruction), maxTokens);
+      const { value } = jsonRepair(text);
+      if(!value || !Array.isArray(value.fixtures)) throw new Error('unexpected response shape');
+      const v = validateAiFixtures(value.fixtures, config.season);
+      if(!v.ok.length){
+        showCheckStatus('review', 'No fixtures found yet', 'The ' + esc(config.season) + ' home list may not be published yet. Try again later, or add fixtures by hand under Settings → Edit club, seats & prices.', true);
+        if(btn) btn.disabled = false; return;
+      }
+      pendingAiFixtures = v.ok;
+      showCheckStatus('review', v.ok.length + ' home fixtures found',
+        'Check them against the official list' + (value.source ? ' (source reported: ' + esc(String(value.source).slice(0,120)) + ')' : '') + ', then add them. Kick-offs are saved as provisional.'
+        + '<div style="max-height:150px;overflow:auto;margin:6px 0;font-size:12px;">' + v.ok.map(f=>esc(f.opp) + ' <span class="mono">' + esc(f.date) + ' ' + esc(f.kickoff || 'TBC') + '</span>').join('<br>') + '</div>'
+        + '<button type="button" class="backup-btn" onclick="addCheckedFixtures()">Add these ' + v.ok.length + ' fixtures</button>', true);
+      if(btn) btn.disabled = false; return;
+    }catch(e){
+      lastError = e;
+      if(['no-credit','bad-key','no-key','bad-model','network'].includes(e.code)) break;
+      if(e.code === 'timeout'){ instruction = 'Use at most 2 targeted web searches in total.'; }
+      else { maxTokens = Math.min(maxTokens * 2, 7000); instruction = 'Return valid, complete JSON. Keep it compact.'; }
+    }
+  }
+  showCheckStatus('failure', '✕ Could not build the list', esc(aiErrorMessage(lastError)) + ' You can also add fixtures by hand under Settings → Edit club, seats & prices.', true);
+  if(btn) btn.disabled = false;
+}
+function addCheckedFixtures(){
+  const have = new Set(FIXTURES.map(f=>normClub(f.opp) + '|' + f.date)), taken = new Set(FIXTURES.map(f=>f.id));
+  let n = 1, added = 0;
+  pendingAiFixtures.forEach(p=>{
+    const key = normClub(p.opp) + '|' + p.date;
+    if(have.has(key)) return;
+    have.add(key);
+    while(taken.has('f' + n)) n++;
+    taken.add('f' + n);
+    FIXTURES.push({ id:'f' + n, opp:p.opp, date:p.date, kickoff:p.kickoff || '', koStatus:'provisional', score:'' });
+    added++;
+  });
+  pendingAiFixtures = [];
+  rebuildDerived();
+  settings.fixtureDataCheckedOn = new Date().toISOString().slice(0,10);
+  saveSettings();
+  render();
+  showCheckStatus('success', '✓ Added ' + added + ' fixture' + (added === 1 ? '' : 's'), 'Please compare them with the official fixture list. This will close itself shortly.', true);
+  setTimeout(closeCheckStatusBox, 4000);
+}
 function showCheckStatus(kind, title, bodyHTML, closable){
   const box = document.getElementById('checkStatusBox');
   if(!box) return;
@@ -2115,10 +2175,8 @@ async function checkForUpdatesViaAPI(){
     showCheckStatus('failure', '✕ No API key', aiErrorMessage({code:'no-key'}), true);
     return;
   }
-  if(fixturesInCheckWindow().length === 0){
-    showCheckStatus('review', 'Nothing to check right now', 'No fixtures recently played or within the next ~10 weeks.', true);
-    return;
-  }
+  // The check always runs. With no fixtures at all it builds the season's home list instead.
+  if(FIXTURES.length === 0) return buildListViaCheck(btn);
   btn.disabled = true;
 
   // What changes between retries depends on WHY the last attempt failed:
