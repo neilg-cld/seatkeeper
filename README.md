@@ -18,6 +18,8 @@ Everything is stored where you choose: in your browser only, or in a secret GitH
 | **Cloud sync** | A free GitHub account and a token with **Gists read/write only** | Several devices |
 | **This device only** | Nothing | Trying it out. Use *Export* to keep a JSON backup, *Import* to restore |
 
+**This device only mode:** the data lives in this browser alone, so the app reminds you to export a backup every 14 days and asks the browser to protect its storage. Clearing browser data, or Safari after about a week unopened, can still erase it. Use Cloud sync, or keep your exported files somewhere safe.
+
 The token, gist ID, your Anthropic key and the app lock are kept **on each device only**. They are never synced, never in backups and never written to the gist. The gist is "secret" (unlisted), **not private**: anyone with the link can read it. The contacts you add are personal data, so keep that link to yourself.
 
 ### Fixtures and colours from AI (optional)

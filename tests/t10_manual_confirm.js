@@ -34,6 +34,6 @@ const eq=(a,b,m)=>{assert.deepStrictEqual(JSON.parse(JSON.stringify(a)),JSON.par
   w.eval("FIXTURES[0].opp='<img src=x onerror=alert(1)>'"); ok(!/<img/.test(w.manualFixturesHTML()), 'escaped');
   // empty list
   w.eval('FIXTURES = []'); ok(/No fixtures yet/.test(w.manualFixturesHTML()));
-  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.2.0'}, 'version 2.2.0');
+  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.3.0'}, 'version 2.3.0');
   console.log('PASS', pass, 'assertions');
 })().catch(e=>{console.error('FAIL',e.stack||e.message);process.exit(1);});

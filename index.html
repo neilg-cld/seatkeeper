@@ -592,6 +592,7 @@
 
 <div class="freshness-bar" id="freshnessBar"></div>
 <div class="exchange-alert-wrap" id="exchangeAlert"></div>
+<div class="exchange-alert-wrap" id="backupAlert"></div>
 
 <main>
   <div class="access-section" id="accessSection">
@@ -667,6 +668,10 @@
    instead of a comment that drifts out of sync with the real thing.
    ===================================================================== */
 const CHANGELOG = [
+  {version:'2.3.0', date:'2026-12-13', notes:[
+    'This-device-only mode now reminds you to export a backup every 14 days (not shown when Cloud sync is on). The reminder can be put off for a week.',
+    'The app asks the browser to keep its data from being cleared automatically (best effort).'
+  ]},
   {version:'2.2.0', date:'2026-12-13', notes:[
     'Fixture check: a new manual section lists every fixture so you can correct dates and kick-off times and tick Confirmed by hand, with Tick all. It needs no AI key.'
   ]},
@@ -1074,7 +1079,7 @@ async function saveAssignments(){ await saveAll(); }
    it. Fine for fixture/seat data; don't put anything sensitive in this app. */
 const GIST_FILENAME = 'seatkeeper.json';
 const GH_API = 'https://api.github.com';
-const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', openaiKey:'sk:openaiKey', googleKey:'sk:googleKey', aiProvider:'sk:aiProvider', unlocked:'sk:unlocked', lock:'sk:lockHash' };
+const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', openaiKey:'sk:openaiKey', googleKey:'sk:googleKey', aiProvider:'sk:aiProvider', backupMark:'sk:backupMark', unlocked:'sk:unlocked', lock:'sk:lockHash' };
 
 function ckGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
 function ckPut(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
@@ -1716,6 +1721,38 @@ function exchangeAlertItems(){
     if(pending.length) out.push({f, days, pending});
   });
   return out;
+}
+/* ---------- backup reminder (this-device-only mode) ----------
+   Data kept in browser storage can be wiped by clearing site data, by Safari after a week unopened, or by a
+   reset. With Cloud sync on, the gist is the safety net, so the reminder only shows without it. The date is a
+   device-only value: the last export, or the day the reminder was last put off. */
+const BACKUP_EVERY_DAYS = 14;
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function daysSince(dstr){ return Math.floor((Date.parse(todayStr() + 'T00:00:00Z') - Date.parse(dstr + 'T00:00:00Z')) / 86400000); }
+function backupDue(){
+  if(cloudEnabled()) return false;
+  if(!FIXTURES.length && !Object.keys(assignments || {}).length) return false;
+  const mark = ckGet(CK.backupMark);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(mark)){ ckPut(CK.backupMark, todayStr()); return false; }   // first use: the clock starts now
+  return daysSince(mark) >= BACKUP_EVERY_DAYS;
+}
+function renderBackupAlert(){
+  const el = document.getElementById('backupAlert'); if(!el) return;
+  if(!backupDue()){ el.innerHTML = ''; return; }
+  const mark = ckGet(CK.backupMark), n = daysSince(mark);
+  el.innerHTML = `<div class="xa-box">
+    <p class="xa-title">💾 Back up your data</p>
+    <p class="xa-sub">Your data lives only in this browser (${n} days since the last backup or reminder). Clearing browser data, or Safari after a week unopened, would erase it. Save a backup file somewhere safe, or turn on Cloud sync in Settings.</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+      <button type="button" class="xa-btn" onclick="exportBackup()">Export backup now</button>
+      <button type="button" class="xa-btn" style="background:transparent;color:inherit;" onclick="snoozeBackupAlert()">Remind me in a week</button>
+    </div>
+  </div>`;
+}
+function snoozeBackupAlert(){
+  const d = new Date(); d.setUTCDate(d.getUTCDate() - (BACKUP_EVERY_DAYS - 7));
+  ckPut(CK.backupMark, d.toISOString().slice(0,10));
+  renderBackupAlert();
 }
 function renderExchangeAlert(){
   const el = document.getElementById('exchangeAlert');
@@ -2400,6 +2437,7 @@ function render(){
   renderNextFixture();
   renderFreshnessBar();
   renderExchangeAlert();
+  renderBackupAlert();
   renderAccessTracker();
   renderList();
 }
@@ -3301,6 +3339,8 @@ function exportBackup(){
   URL.revokeObjectURL(url);
   const statusEl = document.getElementById('backupStatus');
   if(statusEl) statusEl.textContent = `Exported ${dateStr}.`;
+  ckPut(CK.backupMark, todayStr());
+  renderBackupAlert();
   showToast('Backup downloaded');
 }
 
@@ -4128,6 +4168,7 @@ function wizFixtureBuilderRender(){
 
 
 function initApp(){
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}   // best effort: asks the browser not to evict this site's data
   document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
 
   // Reopening the app on a phone often resumes the tab rather than reloading it,
