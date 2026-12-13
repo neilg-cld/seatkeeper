@@ -72,7 +72,7 @@ const txt = (w,id)=>w.document.getElementById(id).textContent;
   eq(w.eval('computeSuggestedPrice("junior","fnf")'), 15);
   ok(w.eval('needsSetup') === false);
   // header / list show NEW club, no Man City anywhere
-  eq(txt(w,'headerTitle').includes('Rovers United'), true);
+  eq(txt(w,'headerSubtitle').includes('Rovers United') && txt(w,'headerTitle') === 'SeatKeeper', true);
   const page = w.document.body.innerHTML;
   ok(!/Manchester|Man City|MCFC|Etihad|€|Big 6/i.test(page.replace(/<script[\s\S]*?<\/script>/g,'')), 'no Man City / euro / Big 6 leakage in rendered page');
   eq(w.document.querySelectorAll('#fixtureList .fixture').length, 3);

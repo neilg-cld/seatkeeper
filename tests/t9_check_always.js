@@ -12,7 +12,7 @@ function mk(data, reply){
 }
 const body = w=>w.document.getElementById('checkStatusBody').textContent + ' ' + w.document.getElementById('checkStatusTitle').textContent;
 (async()=>{
-  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.4.0'}, 'version bumped to 2.4.0 (minor)');
+  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.5.0'}, 'version bumped to 2.5.0 (minor)');
   // ---- no fixtures at all: it builds the list, shows it, adds on request ----
   const empty = makeData({ club:'Liverpool', fixturesN:0 }); empty.fixtures = []; empty.assignments = {};
   let { w, calls } = mk(empty, ()=>'{"fixtures":[{"opp":"Everton","date":"2026-08-22","kickoff":"15:00"},{"opp":"Leeds United","date":"2026-09-12","kickoff":""}],"source":"premierleague.com","note":""}');

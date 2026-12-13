@@ -29,6 +29,6 @@ const mk = (store, persist)=>{ const t = load('../index.html', { beforeParse(win
   w.exportBackup(); eq(w.localStorage.getItem('sk:backupMark'), day(0)); eq(w.document.getElementById('backupAlert').innerHTML, '', 'export clears the banner');
   // the mark never travels
   ok(!/backupMark/.test(JSON.stringify(w.buildPayload())) && !JSON.stringify(w.buildPayload()).includes(day(0).slice(0,0)+'sk:'), 'device-only value not in the payload');
-  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.4.0'}, 'version 2.4.0');
+  eq(JSON.parse(JSON.stringify({v:require('fs').readFileSync('../index.html','utf8').match(/CHANGELOG = \[\s*\{version:'([\d.]+)'/)[1]})), {v:'2.5.0'}, 'version 2.5.0');
   console.log('PASS', pass, 'assertions');
 })().catch(e=>{console.error('FAIL',e.stack||e.message);process.exit(1);});

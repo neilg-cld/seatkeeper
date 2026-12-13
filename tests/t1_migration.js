@@ -57,7 +57,7 @@ eq(w.document.querySelectorAll('#fixtureList .fixture').length, 19, 'list shows 
 eq(text('tabAll'), 'All 19');
 ok(w.document.getElementById('fixtureList').innerHTML.includes('Big 6') , 'rival badge label');
 ok(w.document.querySelectorAll('#fixtureList .rivalry').length === 5, '5 rival badges');
-ok(text('headerTitle').startsWith('Manchester City'), 'title from club');
+ok(text('headerTitle') === 'SeatKeeper' && text('headerSubtitle').startsWith('Manchester City'), 'title is SeatKeeper, club in the subtitle');
 ok(w.document.querySelectorAll('#accessGrid .access-card').length === 4, '4 access cards');
 
 // 5. roundtrip through localStorage

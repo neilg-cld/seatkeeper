@@ -69,6 +69,10 @@
     font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--sky);
     font-weight:600; margin:0 0 4px;
   }
+  .brand-row{display:flex; align-items:center; gap:10px; margin:2px 0 0;}
+  .brand-logo{width:44px; height:44px; border-radius:10px; flex:none; box-shadow:0 0 0 1px rgba(255,255,255,0.18);}
+  .lock-brand{display:flex; align-items:center; gap:10px; margin:0 0 20px;}
+  .lock-brand .lock-title{margin:0;}
   h1.title{
     font-family:'Teko',sans-serif; font-weight:700; font-size:40px; line-height:0.95;
     margin:0; letter-spacing:0.01em;
@@ -544,7 +548,7 @@
 <div class="lock-overlay" id="lockOverlay" style="display:none;">
   <div class="lock-card">
     <p class="lock-eyebrow" id="lockClub">SeatKeeper</p>
-    <h1 class="lock-title">Season Tickets</h1>
+    <div class="lock-brand"><img src="apple-touch-icon.png" alt="" width="44" height="44" style="border-radius:10px;"><h1 class="lock-title">SeatKeeper</h1></div>
     <div id="lockFormArea">
       <div class="lock-field"><label>Username</label><input type="text" id="lockUsername" autocomplete="username"></div>
       <div class="lock-field"><label>Password</label><input type="password" id="lockPassword" autocomplete="current-password"></div>
@@ -559,7 +563,10 @@
   <div class="top-row">
     <div>
       <p class="eyebrow" id="headerEyebrow"></p>
-      <h1 class="title" id="headerTitle">Season Tickets</h1>
+      <div class="brand-row">
+        <img class="brand-logo" src="apple-touch-icon.png" alt="" width="44" height="44">
+        <h1 class="title" id="headerTitle">SeatKeeper</h1>
+      </div>
       <p class="subtitle" id="headerSubtitle"></p>
     </div>
     <div class="top-actions">
@@ -668,6 +675,9 @@
    instead of a comment that drifts out of sync with the real thing.
    ===================================================================== */
 const CHANGELOG = [
+  {version:'2.5.0', date:'2026-12-13', notes:[
+    'The SeatKeeper name and ticket-and-football logo now show in the header and on the lock screen. The club name moves to the subtitle, the browser tab title and the footer. Season printouts and the flyer keep the club name as their title.'
+  ]},
   {version:'2.4.0', date:'2026-12-13', notes:[
     'New app icon: a tilted ticket with a football.'
   ]},
@@ -2431,11 +2441,10 @@ function render(){
   const eyebrow = [v.stand, v.block, v.row].map(x=>String(x||'').trim()).filter(Boolean).join(' · ');
   const setText = (id, t)=>{ const el = document.getElementById(id); if(el) el.textContent = t; };
   setText('headerEyebrow', eyebrow);
-  setText('headerTitle', config.club.name ? config.club.name + ' — Season Tickets' : 'Season Tickets');
-  setText('headerSubtitle', [config.season, FIXTURES.length + ' home fixture' + (FIXTURES.length===1?'':'s'), v.stadium].filter(Boolean).join(' · '));
+  setText('headerSubtitle', [config.club.name, config.season, FIXTURES.length + ' home fixture' + (FIXTURES.length===1?'':'s'), v.stadium].filter(Boolean).join(' · '));
   setText('tabAll', 'All ' + FIXTURES.length);
   setText('lockClub', config.club.name || 'SeatKeeper');
-  document.title = config.club.name ? config.club.name + ' — Season Tickets' : 'SeatKeeper';
+  document.title = config.club.name ? 'SeatKeeper — ' + config.club.name : 'SeatKeeper';
   renderStats();
   renderNextFixture();
   renderFreshnessBar();
@@ -3134,7 +3143,7 @@ function openSettings(){
     </div>
 
     <div class="settings-section" style="display:flex; justify-content:space-between; align-items:center;">
-      <span style="font-size:12px; color:var(--ink-soft);">SeatKeeper · <span class="mono">v${APP_VERSION}</span></span>
+      <span style="font-size:12px; color:var(--ink-soft);">SeatKeeper${config.club.name ? ' · ' + esc(config.club.name) : ''} · <span class="mono">v${APP_VERSION}</span></span>
       <button type="button" class="backup-btn" onclick="openChangelog()">📋 View changelog</button>
     </div>
 

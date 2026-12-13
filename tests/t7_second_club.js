@@ -35,5 +35,9 @@ const sleep = ms=>new Promise(r=>setTimeout(r,ms));
   // payload for the workflows carries this club only
   const p = JSON.stringify(w.buildPayload());
   ok(!LEAK.test(p) && /Dublin Harps/.test(p) && /"currency":"€"/.test(p), 'payload carries the second club only');
+  ok(doc.querySelector('.brand-row img.brand-logo') && doc.getElementById('headerTitle').textContent === 'SeatKeeper', 'logo + SeatKeeper in the header');
+  ok(/^SeatKeeper — Dublin Harps$/.test(doc.title), 'tab title: ' + doc.title);
+  ok(doc.querySelector('#lockOverlay .lock-brand img') && /SeatKeeper/.test(doc.querySelector('#lockOverlay .lock-title').textContent), 'logo + SeatKeeper on the lock screen');
+  ok(/Dublin Harps/.test(doc.getElementById('headerSubtitle').textContent), 'club name in the subtitle');
   console.log('PASS', pass, 'assertions');
 })().catch(e=>{ console.error('FAIL', e.stack||e.message); process.exit(1); });
