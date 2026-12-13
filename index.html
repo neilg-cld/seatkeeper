@@ -415,7 +415,7 @@
   /* ---------- Print (A4, one page) ---------- */
   .print-only{display:none;}
   @media print{
-    html, body{height:auto !important; margin:0 !important; padding:0 !important;}
+    html, body{height:auto !important; margin:0 !important; padding:0 !important; background:#fff !important;}
     body > *{ display:none !important; }
     body > #printView{
       display:block !important; position:static !important; width:auto !important;
@@ -425,7 +425,8 @@
   }
   .pv-header{display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--navy); padding-bottom:8px; margin-bottom:14px;}
   .pv-header h1{font-family:'Teko',sans-serif; font-size:30px; font-weight:700; margin:0;}
-  .pv-header .pv-meta{font-size:10.5px; color:#5B6B80; text-align:right;}
+  .pv-header .pv-meta{font-size:10.5px; color:#5B6B80; text-align:right; max-width:42%; flex:0 1 auto;}
+  .pv-header h1{flex:1 1 auto; min-width:0;}
   .pv-section-title{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#5B6B80; margin:16px 0 7px;}
   .pv-access-table{width:100%; border-collapse:collapse; margin-bottom:4px; table-layout:fixed;}
   .pv-access-table th, .pv-access-table td{border:1px solid #D8DFE7; padding:7px 10px; font-size:12px; text-align:left;}
@@ -439,6 +440,18 @@
   .pv-fixtures-table th{background:var(--navy); color:#fff; font-size:10.5px; text-transform:uppercase; letter-spacing:0.03em; padding:7px 8px; text-align:left;}
   .pv-fixtures-table td{border:1px solid #D8DFE7; padding:7px 8px; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
   .pv-fixtures-table tr:nth-child(even) td{background:#F8FAFC;}
+  .pv-fixtures-table tr{break-inside:avoid;}
+  .pv-d1 td{padding:4px 8px; font-size:11px;}
+  .pv-d1 th{padding:5px 8px;}
+  .pv-d1 .pv-status-cell{font-size:11.5px;}
+  .pv-d2 td{padding:2px 6px; font-size:10px;}
+  .pv-d2 th{padding:4px 6px; font-size:9.5px;}
+  .pv-d2 .pv-status-cell{font-size:10px;}
+  .pv-dense th, .pv-dense td{padding-left:3px; padding-right:3px;}
+  .pv-dense .pv-status-cell{font-size:9.5px; padding-left:1px; padding-right:1px;}
+  .pv-dense th{font-size:9px;}
+  .pv-xdense .pv-status-cell{font-size:8px; letter-spacing:-0.3px;}
+  .pv-xdense th{font-size:8px; padding-left:1px; padding-right:1px; text-align:center;}
   .pv-status-cell{text-align:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; border-radius:3px;}
   .pv-opp{font-weight:600; white-space:normal; overflow:visible; text-overflow:clip; line-height:1.2;}
   .pv-rivalry{color:#D9544B; font-weight:700;}
@@ -458,6 +471,31 @@
   .av-fixture .av-f-left .av-f-opp{font-family:'Teko',sans-serif; font-size:17px; font-weight:600; color:var(--navy); line-height:1.1; margin-top:1px;}
   .av-fixture .av-f-left .av-f-opp .av-rivalry{color:#D9544B;}
   .av-fixture .av-f-left .av-f-ko{font-size:12px; color:var(--navy); font-weight:700; margin-top:2px;}
+  .av-grid.av-d1{gap:5px 8px;}
+  .av-d1 .av-fixture{padding:4px 9px;}
+  .av-d1 .av-f-left .av-f-date{font-size:10.5px;}
+  .av-d1 .av-f-left .av-f-opp{font-size:15px;}
+  .av-d1 .av-f-left .av-f-ko{font-size:10.5px; margin-top:1px;}
+  .av-d1 .av-count{font-size:17px;}
+  .av-grid.av-d2{grid-template-columns:repeat(3,1fr); gap:4px 6px;}
+  .av-d2 .av-fixture{padding:3px 6px; border-left-width:3px;}
+  .av-d2 .av-f-left{min-width:0; flex:1;}
+  .av-d2 .av-f-left .av-f-date{font-size:9px;}
+  .av-d2 .av-f-left .av-f-opp{font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .av-d2 .av-f-left .av-f-ko{font-size:9px; margin-top:0;}
+  .av-d2 .av-fixture .av-f-right{padding-left:5px;}
+  .av-d2 .av-count{font-size:15px;}
+  .av-d2 .av-count-label{font-size:6.5px;}
+  .av-d2 .av-conf, .av-d2 .av-prov{font-size:6.5px; padding:0 3px; margin-left:2px;}
+  .av-grid.av-d3{grid-template-columns:repeat(4,1fr); gap:3px 5px;}
+  .av-d3 .av-fixture{padding:2px 5px; border-left-width:3px; border-radius:5px;}
+  .av-d3 .av-f-left{min-width:0; flex:1;}
+  .av-d3 .av-f-left .av-f-date{font-size:7.5px;}
+  .av-d3 .av-f-left .av-f-opp{font-size:11.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .av-d3 .av-f-left .av-f-ko{font-size:7.5px; margin-top:0;}
+  .av-d3 .av-fixture .av-f-right{padding-left:3px;}
+  .av-d3 .av-count{font-size:13px;}
+  .av-d3 .av-count-label, .av-d3 .av-conf, .av-d3 .av-prov{display:none;}
   .av-conf, .av-prov{
     font-size:8px; border-radius:4px; padding:0px 4px; margin-left:3px; font-weight:700;
     text-transform:uppercase; letter-spacing:0.03em; vertical-align:1px;
@@ -476,7 +514,7 @@
   .av-empty{padding:24px; text-align:center; color:#5B6B80; font-size:13px; border:1px dashed #D8DFE7; border-radius:10px;}
   .av-footer{margin-top:12px; padding-top:6px; border-top:1px solid #D8DFE7; font-size:8.5px; color:#9AA6B2; text-align:center;}
 
-  /* ---------- App lock (deterrent only — see APP_AUTH_HASH comment in the script) ---------- */
+  /* ---------- App lock (deterrent only: it stops casual opening, nothing more) ---------- */
   body.sk-locked > *:not(#lockOverlay){ display:none !important; }
   body:not(.sk-locked) #lockOverlay{ display:none !important; }
   .lock-overlay{
@@ -2096,7 +2134,7 @@ async function checkForUpdatesViaAPI(){
 
       if(n === 0 && reliable){
         // Nothing to review — apply immediately so "last checked" still moves forward,
-        // rather than leaving Neil to click Apply on an empty diff for no reason. The
+        // rather than leaving the user to click Apply on an empty diff for no reason. The
         // panel itself stays open so the success box is actually seen before it closes.
         const {applied} = applyFixtureUpdateData(parsed);
         const checkedStr = new Date(settings.fixtureDataCheckedOn+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
@@ -2244,6 +2282,24 @@ function render(){
 }
 
 /* ================= PRINT: FULL SEASON ON ONE A4 PAGE ================= */
+// Picks the least compact layout that still fits one A4 page. The print view is measured while
+// hidden off-screen at the real printable width (A4 less the page margins), with real fonts, so
+// it adapts to any number of fixtures or seats. If even the tightest tier overflows, it keeps
+// that tier and the browser flows onto a second page (the table header repeats).
+function fitPrintView(applyTier, tiers){
+  const pv = document.getElementById('printView');
+  const saved = pv.getAttribute('style');
+  pv.style.cssText = "display:block;position:absolute;left:-10000px;top:0;width:174mm;visibility:hidden;font-family:'Inter',system-ui,sans-serif;";
+  const limit = 273 * 96 / 25.4 * 0.97;
+  let chosen = tiers[tiers.length - 1];
+  for(const t of tiers){
+    applyTier(t);
+    if(pv.offsetHeight <= limit){ chosen = t; break; }
+  }
+  applyTier(chosen);
+  if(saved === null) pv.removeAttribute('style'); else pv.setAttribute('style', saved);
+  return chosen;
+}
 function buildPrintView(){
   const outlay = SEATS.reduce((sum,s)=>sum+seatCostOf(s),0);
   let recovered = 0;
@@ -2272,7 +2328,8 @@ function buildPrintView(){
     </table>` : '';
 
   const n = Math.max(SEATS.length, 1);
-  const fixedW = {date:10, opp:19, ko:10, net:11};
+  const fixedW = n > 8 ? {date:9, opp:16, ko:8, net:9} : {date:10, opp:19, ko:10, net:11};
+  const seatDensity = n > 10 ? ' pv-xdense' : (n > 6 ? ' pv-dense' : '');
   const seatW = Math.max(3, (100 - fixedW.date - fixedW.opp - fixedW.ko - fixedW.net) / n);
   const colgroup = `<colgroup><col style="width:${fixedW.date}%"><col style="width:${fixedW.opp}%"><col style="width:${fixedW.ko}%">`
     + SEATS.map(()=>`<col style="width:${seatW.toFixed(2)}%">`).join('') + `<col style="width:${fixedW.net}%"></colgroup>`;
@@ -2309,7 +2366,7 @@ function buildPrintView(){
     </div>
     ${accessBlock}
     <div class="pv-section-title">All ${FIXTURES.length} home fixtures</div>
-    <table class="pv-fixtures-table${SEATS.length>6?' pv-dense':''}">
+    <table class="pv-fixtures-table${seatDensity}">
       ${colgroup}
       <thead><tr>
         <th>Date</th><th>Opponent</th><th>KO</th>
@@ -2326,6 +2383,9 @@ function buildPrintView(){
       ${fxBox}
     </div>
   `;
+  const tbl = document.querySelector('#printView .pv-fixtures-table');
+  const acc = document.querySelector('#printView .pv-access-table');
+  fitPrintView(t=>{ tbl.className = 'pv-fixtures-table' + seatDensity + t; if(acc) acc.className = 'pv-access-table' + t; }, ['', ' pv-d1', ' pv-d2']);
 }
 
 function printSeason(){
@@ -2399,6 +2459,8 @@ function buildAvailablePrintView(){
 
     <div class="av-footer">Generated from the season ticket tracker · ${printedOn}</div>
   `;
+  const grid = document.querySelector('#printView .av-grid');
+  fitPrintView(t=>{ grid.className = 'av-grid' + t; }, ['', ' av-d1', ' av-d2', ' av-d3']);
 }
 
 function printAvailable(){
