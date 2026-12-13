@@ -366,12 +366,6 @@
   .settings-grid input{width:100%; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; font-family:'JetBrains Mono',monospace;}
   /* setup wizard */
   #setupOverlay{z-index:60;}
-  .ck-list{font-size:12px;color:var(--ink-soft);margin:0;padding-left:0;list-style:none;line-height:1.5;}
-  .ck-step{margin:0 0 7px;}
-  .ck-step label{display:flex; gap:7px; align-items:flex-start;}
-  .ck-step input{margin-top:3px;}
-  .ck-actions{display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:5px;}
-  .ck-list code{font-size:11.5px; background:var(--card); border:1px solid var(--line); padding:1px 5px; border-radius:5px; word-break:break-all;}
   .wiz-note{font-size:12.5px; color:var(--ink-soft); line-height:1.5; margin:0 0 10px;}
   .wiz-err{font-size:12.5px; color:var(--coral); min-height:16px; margin:10px 0 0;}
   .wiz-ok{font-size:13px; color:var(--green); font-weight:600; margin:8px 0;}
@@ -1071,7 +1065,7 @@ async function saveAssignments(){ await saveAll(); }
    it. Fine for fixture/seat data; don't put anything sensitive in this app. */
 const GIST_FILENAME = 'seatkeeper.json';
 const GH_API = 'https://api.github.com';
-const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', unlocked:'sk:unlocked', lock:'sk:lockHash', ntfy:'sk:ntfyTopic' };
+const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', unlocked:'sk:unlocked', lock:'sk:lockHash' };
 
 function ckGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
 function ckPut(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
@@ -1315,91 +1309,17 @@ function copyGistId(){
   );
 }
 
-/* ================= EXCHANGE REMINDERS (ntfy push) ================= */
-function ntfyTopic(){ return ckGet(CK.ntfy); }
-function generateNtfyTopic(){
-  if(ntfyTopic() && !confirm('Replace the current topic? You will need to update the NTFY_TOPIC secret on GitHub and re-subscribe in the ntfy app.')) return;
-  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  const buf = new Uint8Array(20);
-  crypto.getRandomValues(buf);
-  let t = 'seatkeeper-';
-  buf.forEach(b=>{ t += chars[b % chars.length]; });
-  ckPut(CK.ntfy, t);
-  openSettings();
-}
-function copyNtfyTopic(){
-  const t = ntfyTopic();
-  if(!t) return;
-  navigator.clipboard.writeText(t).then(()=>showToast('Topic copied'), ()=>showToast(t));
-}
-async function sendNtfyTest(){
-  const t = ntfyTopic();
-  if(!t){ showToast('Generate a topic first'); return; }
-  try{
-    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(t), {
-      method:'POST',
-      headers:{ 'Title':'SeatKeeper - test', 'Tags':'ticket' },
-      body:'Test notification. If you can read this, push alerts are working on this device.'
-    });
-    showToast(r.ok ? 'Test sent - check your phone' : 'ntfy replied ' + r.status);
-  }catch(e){
-    showToast('Could not reach ntfy.sh - ' + e.message);
-  }
-}
-/* ---------- push reminders: the in-app setup checklist ---------- */
-function repoInfo(){
-  // When served from GitHub Pages the address tells us which repo to point the person at.
-  try{
-    const h = location.hostname, m = /^([a-z0-9-]+)\.github\.io$/i.exec(h);
-    if(!m) return null;
-    const owner = m[1], seg = location.pathname.split('/').filter(Boolean)[0];
-    const repo = seg && !/\.html?$/i.test(seg) ? seg : owner + '.github.io';
-    return { owner, repo, base:`https://github.com/${owner}/${repo}` };
-  }catch(e){ return null; }
-}
-function ntfyDone(){ try{ return JSON.parse(localStorage.getItem('sk:ntfyDone') || '[]'); }catch(e){ return []; } }
-function toggleNtfyStep(id){
-  const d = new Set(ntfyDone());
-  d.has(id) ? d.delete(id) : d.add(id);
-  try{ localStorage.setItem('sk:ntfyDone', JSON.stringify([...d])); }catch(e){}
-}
-function copyText(t, msg){
-  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(()=>showToast(msg||'Copied'), ()=>showToast(t));
-  else showToast(t);
-}
+/* ================= EXCHANGE ALERT SETTING ================= */
 function exchangeSettingsHTML(){
-  const topic = ntfyTopic(), gid = cloudGistId(), repo = repoInfo(), done = new Set(ntfyDone());
-  const link = (path, label)=> repo
-    ? `<a href="${esc(repo.base + path)}" target="_blank" rel="noopener">${label}</a>`
-    : `<span>${label} <em>(on your copy of the repo at github.com)</em></span>`;
-  const step = (id, auto, body)=>{
-    const checked = auto || done.has(id);
-    return `<li class="ck-step"><label><input type="checkbox" ${checked?'checked':''} ${auto?'disabled':''} onchange="toggleNtfyStep('${id}')"> <span>${body}</span></label></li>`;
-  };
   return `
     <div class="settings-section">
-      <h3>Push reminders (optional)</h3>
-      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Two free daily GitHub Actions in <strong>your own copy of this repo</strong> read your data from your gist and send a push to your phone through ntfy.sh, even when the app is closed: <strong>Exchange reminder</strong> (a fixture is coming up and a seat is still Pending) and <strong>Settle reminder</strong> (a played match still has a Pending or Listed seat, or an unpaid fee). The front page shows a banner either way.</p>
-      <div style="display:flex; gap:8px; align-items:center; margin:0 0 10px;">
+      <h3>Exchange alert</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">The front page shows a banner when a fixture is close and a seat is still <strong>Pending</strong>, so no ticket goes unused by accident.</p>
+      <div style="display:flex; gap:8px; align-items:center;">
         <label for="xaDays" style="font-size:12.5px;">Start alerts</label>
         <input type="number" id="xaDays" min="1" max="60" value="${exchangeWindow()}" style="width:64px;" onchange="setExchangeWindow(this.value)">
         <span style="font-size:12.5px;">days before each fixture</span>
       </div>
-      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 4px;"><strong>Setup checklist</strong> (one time)</p>
-      <ol class="ck-list">
-        ${step('sync', cloudEnabled(), `Turn on <strong>Cloud sync</strong> above. The reminders read your data from your gist, so they need it.`)}
-        ${step('topic', !!topic, `Make a private topic and subscribe to it in the free <strong>ntfy</strong> app on each phone that should be alerted.
-          <span class="ck-actions">${topic ? `<code>${esc(topic)}</code>
-            <button type="button" class="backup-btn" onclick="copyNtfyTopic()">Copy topic</button>
-            <button type="button" class="backup-btn" onclick="sendNtfyTest()">Send test notification</button>
-            <button type="button" class="backup-btn" onclick="generateNtfyTopic()">New topic</button>`
-          : `<button type="button" class="backup-btn" onclick="generateNtfyTopic()">Generate topic</button>`}</span>`)}
-        ${step('secret', false, `On GitHub, add a repository <strong>secret</strong> named <code>NTFY_TOPIC</code> with the topic as its value. ${link('/settings/secrets/actions','Open secrets')}`)}
-        ${step('var', false, `Add a repository <strong>variable</strong> (not a secret) named <code>GIST_ID</code>${gid ? ` with the value <code>${esc(gid)}</code>` : ' with your gist ID (turn on Cloud sync first)'}. ${link('/settings/variables/actions','Open variables')}
-          ${gid ? `<span class="ck-actions"><button type="button" class="backup-btn" onclick="copyGistId()">Copy gist ID</button></span>` : ''}`)}
-        ${step('run', false, `Test it: ${link('/actions','Actions tab')} &rarr; <em>Exchange reminder</em> &rarr; <em>Run workflow</em>. A green tick with &ldquo;Nothing to flag&rdquo; in the log also means it is working. Repeat for <em>Settle reminder</em>.`)}
-      </ol>
-      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;"><strong>Good to know.</strong> The topic works like a password: anyone who knows it can read or send to it, and ntfy.sh can see opponent names and seat names. It is stored on this device only, like your token. GitHub schedules run in UTC, can start late, and the hour is set in each workflow file (<code>cron</code>). In a public repo GitHub switches scheduled workflows off after about 60 days with no repo activity: if reminders stop, open the Actions tab and re-enable them. Ticks above are only a reminder for you on this device.</p>
     </div>
   `;
 }
@@ -1767,8 +1687,7 @@ function daysBetween(isoDate){
 
 /* ================= EXCHANGE ALERT =================
    Fixtures inside the alert window (settings.exchangeWindowDays, default 14) with any seat still Pending: nobody has decided
-   what to do with the ticket, so it risks going unsold. The same rule drives the daily
-   GitHub Actions push reminder (see .github/workflows/exchange-reminder.yml). */
+   what to do with the ticket, so it risks going unsold. */
 function exchangeWindow(){
   const n = parseInt(config.exchangeWindowDays, 10);
   return (n >= 1 && n <= 60) ? n : 14;
@@ -3546,7 +3465,7 @@ function wizBodyHTML(step){
     <div style="margin-top:8px;"><button type="button" class="backup-btn" onclick="wizFixtureAdd()">＋ Add one fixture</button></div>`;
 
   if(step === 'storage') return `
-    <p class="wiz-note">Your season data is already saved in this browser. To use it on more than one device, and to get push reminders, keep a copy in your own secret GitHub gist. A secret gist is unlisted, not private: anyone with its link could read it, so don't put anything in SeatKeeper you wouldn't want seen. Contacts and names are stored in it.</p>
+    <p class="wiz-note">Your season data is already saved in this browser. To use it on more than one device, keep a copy in your own secret GitHub gist. A secret gist is unlisted, not private: anyone with its link could read it, so don't put anything in SeatKeeper you wouldn't want seen. Contacts and names are stored in it.</p>
     <label class="wiz-check"><input type="radio" name="ws-mode" value="local" ${wiz.storageMode!=='github'?'checked':''} onchange="wiz.storageMode='local'"> <strong>This browser only</strong>. Simple. Export a backup now and then.</label>
     <label class="wiz-check"><input type="radio" name="ws-mode" value="github" ${wiz.storageMode==='github'?'checked':''} onchange="wiz.storageMode='github'"> <strong>Sync with my GitHub gist</strong></label>
     <div id="wizGithub">
@@ -3567,7 +3486,7 @@ function wizBodyHTML(step){
   if(step === 'finish') return `
     <p class="wiz-ok">${esc(config.club.name || 'Your club')} · ${esc(config.season)} is ready: ${seats.length} seat${seats.length===1?'':'s'}, ${FIXTURES.length} fixture${FIXTURES.length===1?'':'s'}.</p>
     <p class="wiz-note">${cloudEnabled() ? 'Cloud sync is on. Open the app on your other devices and choose "I already use SeatKeeper".' : 'Data is stored in this browser. Settings → Backup exports a file you can keep.'}</p>
-    <p class="wiz-note">Everything here can be changed later in Settings. Push reminders for unresolved tickets are optional, and Settings has a short checklist for them.</p>`;
+    <p class="wiz-note">Everything here can be changed later in Settings.</p>`;
   return '';
 }
 
