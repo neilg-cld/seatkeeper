@@ -1,0 +1,2994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#101C33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SeatKeeper">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SeatKeeper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky:#6CABDD;
+    --sky-deep:#3E86C4;
+    --navy:#101C33;
+    --navy-2:#16233F;
+    --paper:#F3F6FA;
+    --card:#FFFFFF;
+    --ink:#142032;
+    --ink-soft:#5B6B80;
+    --line:#E1E7EE;
+    --gold:#E8B84B;
+    --green:#2F8F5B;
+    --green-bg:#E7F5EC;
+    --amber:#D98A2B;
+    --amber-bg:#FBF0DD;
+    --grey:#9AA6B2;
+    --grey-bg:#EEF1F4;
+    --coral:#D9544B;
+    --coral-bg:#FBE7E5;
+    --violet:#7B6CD9;
+    --violet-bg:#EEEBFB;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;}
+  .scoreboard{font-family:'Teko',sans-serif; letter-spacing:0.02em;}
+
+  /* ---------- Header ---------- */
+  header.top{
+    background:linear-gradient(135deg,var(--navy) 0%,var(--navy-2) 60%,var(--sky-deep) 130%);
+    color:#fff;
+    padding:22px 20px 28px;
+    position:relative;
+    overflow:hidden;
+  }
+  header.top::after{
+    content:"";
+    position:absolute; right:-40px; top:-60px;
+    width:220px; height:220px; border-radius:50%;
+    background:radial-gradient(circle at 30% 30%, rgba(108,171,221,0.35), transparent 70%);
+  }
+  .top-row{display:flex; justify-content:space-between; align-items:flex-start; position:relative; z-index:1;}
+  .eyebrow{
+    font-size:11px; text-transform:uppercase; letter-spacing:0.14em; color:var(--sky);
+    font-weight:600; margin:0 0 4px;
+  }
+  h1.title{
+    font-family:'Teko',sans-serif; font-weight:700; font-size:40px; line-height:0.95;
+    margin:0; letter-spacing:0.01em;
+  }
+  .subtitle{color:#B9C6DA; font-size:13px; margin-top:6px;}
+  .top-actions{display:flex; flex-direction:column; align-items:flex-end; gap:6px;}
+  .top-actions-row{display:flex; gap:6px;}
+  .settings-btn{
+    background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18);
+    color:#fff; border-radius:10px; padding:9px 14px; font-size:13px; font-weight:500;
+    cursor:pointer; display:flex; align-items:center; gap:6px;
+  }
+  .settings-btn:hover{background:rgba(255,255,255,0.16);}
+  .version-tag{font-size:10.5px; color:#9FB0C8; font-family:'JetBrains Mono',monospace; letter-spacing:0.02em;}
+
+  /* stat strip */
+  .stats{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:10px;
+    margin-top:20px; position:relative; z-index:1;
+  }
+  .stat{
+    background:rgba(255,255,255,0.07); border:1px solid rgba(255,255,255,0.14);
+    border-radius:12px; padding:12px 14px;
+  }
+  .stat .label{font-size:10.5px; text-transform:uppercase; letter-spacing:0.08em; color:#9FB0C8;}
+  .stat .value{font-family:'JetBrains Mono',monospace; font-size:20px; font-weight:600; margin-top:3px; color:#fff;}
+  .stat .value.pos{color:#8FE3B0;}
+  .stat .value.neg{color:#F3A79E;}
+
+  @media(max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+    h1.title{font-size:32px;}
+    .top-row{flex-direction:column; align-items:stretch; gap:16px;}
+    .top-actions{align-items:stretch; width:100%;}
+    .top-actions-row{flex-wrap:wrap; width:100%;}
+    .settings-btn{flex:1 1 auto; justify-content:center; padding:10px 8px;}
+    .version-tag{align-self:flex-end;}
+  }
+
+  /* ---------- Next fixture ribbon ---------- */
+  .next-fixture{
+    max-width:900px; margin:-18px auto 0; padding:0 20px; position:relative; z-index:2;
+  }
+  .next-card{
+    background:var(--card); border-radius:var(--radius); box-shadow:0 8px 24px rgba(16,28,51,0.10);
+    padding:14px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px;
+    border:1px solid var(--line);
+  }
+  .next-card .nf-label{font-size:10.5px; text-transform:uppercase; letter-spacing:0.1em; color:var(--sky-deep); font-weight:700;}
+  .next-card .nf-opp{font-family:'Teko',sans-serif; font-size:24px; font-weight:600; line-height:1;}
+  .next-card .nf-meta{font-size:12.5px; color:var(--ink-soft); margin-top:2px;}
+  .nf-countdown{
+    font-family:'JetBrains Mono',monospace; background:var(--sky); color:#fff;
+    border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; white-space:nowrap;
+  }
+
+  /* ---------- Main ---------- */
+  main{max-width:900px; margin:0 auto; padding:20px 20px 80px;}
+
+  .controls{display:flex; gap:8px; margin:22px 0 14px; flex-wrap:wrap; align-items:center;}
+  .tab{
+    border:1px solid var(--line); background:var(--card); color:var(--ink-soft);
+    padding:7px 13px; border-radius:999px; font-size:13px; font-weight:500; cursor:pointer;
+  }
+  .tab.active{background:var(--navy); border-color:var(--navy); color:#fff;}
+  .spacer{flex:1;}
+  .legend{font-size:11.5px; color:var(--ink-soft); display:flex; gap:10px; flex-wrap:wrap;}
+  .legend span{display:inline-flex; align-items:center; gap:4px;}
+  .dot{width:8px; height:8px; border-radius:50%; display:inline-block;}
+
+  /* ---------- Fixture list ---------- */
+  .fixture{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:14px 16px; margin-bottom:10px; cursor:pointer; transition:box-shadow .15s, border-color .15s;
+    position:relative;
+  }
+  .fixture:hover{box-shadow:0 6px 18px rgba(16,28,51,0.08); border-color:#CFDCE8;}
+  .fixture.past{opacity:0.6;}
+  .frow-top{display:flex; align-items:center; gap:14px;}
+  .fdate{
+    width:52px; text-align:center; flex-shrink:0;
+  }
+  .fdate .dow{font-size:10px; text-transform:uppercase; color:var(--ink-soft); letter-spacing:0.06em;}
+  .fdate .dnum{font-family:'Teko',sans-serif; font-size:26px; font-weight:600; line-height:1;}
+  .fdate .mon{font-size:10px; color:var(--ink-soft); text-transform:uppercase;}
+  .fmid{flex:1; min-width:0;}
+  .fopp{font-family:'Teko',sans-serif; font-size:21px; font-weight:600; display:flex; align-items:center; gap:7px;}
+  .rivalry{
+    font-size:9px; background:var(--coral-bg); color:var(--coral); border-radius:5px;
+    padding:2px 6px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; font-family:'Inter',sans-serif;
+  }
+  .fmeta{font-size:12px; color:var(--ink-soft); margin-top:1px;}
+  .fnet{flex-shrink:0; font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--ink-soft);}
+  .seats-full{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .fcontacts{font-size:11px; color:var(--ink-soft); margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); line-height:1.7;}
+  .fnote-seat{font-weight:700; color:var(--ink);}
+  .fee-owed{color:#B4670A; font-weight:700;}
+  .fee-paid{color:#0C7A3C; font-weight:600;}
+  .seat-col{flex:1 1 56px; min-width:0; display:flex; flex-direction:column; align-items:center; gap:4px;}
+  .seat-initials{
+    font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; color:var(--ink-soft);
+    letter-spacing:0.03em;
+  }
+  .seat-chip{
+    width:100%; min-height:34px; border-radius:8px; border:1px solid rgba(0,0,0,0.06);
+    display:flex; align-items:center; justify-content:center; text-align:center;
+    font-family:'JetBrains Mono',monospace; font-size:10px; font-weight:700; letter-spacing:0.01em;
+    padding:4px 3px; line-height:1.15; word-break:break-word;
+  }
+  @media(max-width:480px){
+    .seat-chip{min-height:38px; font-size:9.5px; padding:4px 2px;}
+  }
+
+  /* status colors */
+  .c-pending{background:var(--grey-bg); border:1px dashed #C3CCD6; color:#7C8A9A;}
+  .c-attending{background:#CFF3DC; color:#0C7A3C;}
+  .c-guest{background:#E7E0FE; color:#5B35E0;}
+  .c-listed{background:#FDE7C4; color:#B4670A;}
+  .c-sold{background:#C7F0E8; color:#0A7A66;}
+  .c-unused{background:var(--grey-bg); color:#63707E;}
+  .c-exchanged{background:#C7EDFB; color:#0B7BA6;}
+  .c-transferred{background:#FBE1A3; color:#8A5900;}
+  .prov-tag{
+    font-size:9.5px; color:var(--amber); background:var(--amber-bg); border-radius:5px;
+    padding:1px 5px; margin-left:5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .conf-tag{
+    font-size:9.5px; color:#0C7A3C; background:#CFF3DC; border-radius:5px;
+    padding:1px 5px; margin-left:5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em;
+  }
+  .score-tag{
+    font-family:'JetBrains Mono',monospace; font-weight:700; font-size:11.5px; color:var(--green);
+    background:var(--green-bg); border-radius:5px; padding:1px 7px;
+  }
+
+  /* ---------- Modal ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(16,20,30,0.5); display:none;
+    align-items:flex-end; justify-content:center; z-index:50; backdrop-filter:blur(2px);
+  }
+  .overlay.show{display:flex;}
+  @media(min-width:640px){ .overlay{align-items:center;} }
+  .modal{
+    background:var(--card); width:100%; max-width:560px; max-height:88vh; overflow-y:auto;
+    border-radius:18px 18px 0 0; padding:22px 20px 28px;
+  }
+  @media(min-width:640px){ .modal{border-radius:18px;} }
+  .modal-head{display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:6px;}
+  .modal-head h2{font-family:'Teko',sans-serif; font-size:28px; font-weight:600; margin:0;}
+  .modal-head .mh-meta{font-size:12.5px; color:var(--ink-soft); margin-top:2px;}
+  .close-x{
+    border:none; background:var(--grey-bg); width:30px; height:30px; border-radius:50%;
+    font-size:16px; cursor:pointer; color:var(--ink-soft); flex-shrink:0;
+  }
+  .kickoff-row{display:flex; gap:8px; align-items:center; margin:14px 0 18px;}
+  .kickoff-row label{font-size:12px; color:var(--ink-soft);}
+  .kickoff-row input{
+    border:1px solid var(--line); border-radius:8px; padding:6px 9px; font-size:13px; font-family:'JetBrains Mono',monospace;
+  }
+  .seat-card{
+    border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px;
+  }
+  .seat-card.bulk-active{border-color:var(--sky-deep); box-shadow:0 0 0 1px var(--sky-deep) inset;}
+  .bulk-select{width:15px; height:15px; accent-color:var(--sky-deep); margin-right:2px; cursor:pointer;}
+  .bulk-toggle-row{font-size:12px; color:var(--ink-soft); margin:2px 0 10px;}
+  .bulk-toggle-row input{accent-color:var(--sky-deep); margin-right:5px;}
+  .bulk-bar{
+    background:#EAF3FB; border:1px solid #BFDCF2; border-radius:12px; padding:12px 14px; margin-bottom:14px;
+  }
+  .bulk-bar-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .bulk-bar-head strong{font-size:13px;}
+  .bulk-bar-head button{
+    border:none; background:transparent; color:var(--sky-deep); font-size:12px; font-weight:600; cursor:pointer;
+  }
+  .bulk-apply-btn{
+    background:var(--navy); color:#fff; border:none; border-radius:8px; padding:8px 14px;
+    font-size:13px; font-weight:600; cursor:pointer; margin-top:8px;
+  }
+  .bulk-apply-btn:hover{background:var(--navy-2);}
+  .seat-card .sc-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;}
+  .sc-holder{font-weight:600; font-size:14.5px; display:flex; align-items:center; gap:7px;}
+  .sc-seatno{font-size:11px; color:var(--ink-soft); font-family:'JetBrains Mono',monospace;}
+  .status-select{
+    width:100%; border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+    font-size:13.5px; font-family:'Inter',sans-serif; background:#fff; color:var(--ink);
+  }
+  .extra-fields{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px;}
+  .extra-fields.single{grid-template-columns:1fr;}
+  .extra-fields input, .extra-fields select{
+    border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; width:100%;
+    font-family:'Inter',sans-serif;
+  }
+  .field-label{font-size:10.5px; color:var(--ink-soft); margin-bottom:3px; display:block; text-transform:uppercase; letter-spacing:0.04em;}
+  .suggest{font-size:11.5px; color:var(--ink-soft); margin-top:6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .suggest strong{color:var(--ink);}
+  .use-suggested{
+    border:1px solid var(--sky-deep); background:#EAF3FB; color:var(--sky-deep);
+    border-radius:7px; padding:3px 9px; font-size:11px; font-weight:600; cursor:pointer;
+  }
+  .use-suggested:hover{background:var(--sky-deep); color:#fff;}
+  .backup-btn{
+    border:1px solid var(--line); background:var(--card); color:var(--ink);
+    border-radius:8px; padding:8px 14px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .backup-btn:hover{background:var(--grey-bg);}
+  .cl-list{max-height:60vh; overflow-y:auto; margin-top:8px;}
+  .cl-entry{border-bottom:1px solid var(--line); padding:10px 0;}
+  .cl-entry:last-child{border-bottom:none;}
+  .cl-entry-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;}
+  .cl-entry-head strong{font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--sky-deep);}
+  .cl-entry-head span{font-size:11px; color:var(--ink-soft);}
+  .cl-entry ul{margin:0; padding-left:18px;}
+  .cl-entry li{font-size:12.5px; color:var(--ink); margin-bottom:3px; line-height:1.4;}
+  .freshness-bar{
+    max-width:900px; margin:14px auto 0; padding:0 20px;
+    display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+  }
+  .exchange-alert-wrap{max-width:900px; margin:12px auto 0; padding:0 20px;}
+  .exchange-alert-wrap:empty{display:none;}
+  .xa-box{border:1.5px solid #E0A33A; background:var(--amber-bg); border-radius:12px; padding:12px 14px;}
+  .xa-title{font-size:13px; font-weight:700; color:#8C5E12; margin:0 0 2px;}
+  .xa-sub{font-size:11.5px; color:#8C5E12; margin:0 0 8px;}
+  .xa-row{display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid #F0D9A8; flex-wrap:wrap;}
+  .xa-info{flex:1; min-width:160px; cursor:pointer;}
+  .xa-opp{font-size:13px; font-weight:600; color:var(--ink);}
+  .xa-meta{font-size:11.5px; color:var(--ink-soft);}
+  .xa-btn{font-size:11.5px; padding:6px 12px; border-radius:999px; border:1px solid #B97A12; background:#fff; color:#8C5E12; font-weight:600; cursor:pointer;}
+  .xa-btn:hover{background:#B97A12; color:#fff;}
+  .freshness-pill{
+    font-size:11.5px; padding:6px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:6px;
+    border:1px solid var(--line); background:var(--card); color:var(--ink-soft);
+  }
+  .freshness-pill.stale{border-color:#F0C98A; background:var(--amber-bg); color:#8C5E12;}
+  .freshness-pill .fp-dot{width:6px;height:6px;border-radius:50%;background:var(--green);}
+  .freshness-pill.stale .fp-dot{background:var(--amber);}
+  .check-updates-btn{
+    font-size:11.5px; padding:6px 12px; border-radius:999px; display:inline-flex; align-items:center; gap:5px;
+    border:1px solid var(--sky-deep); background:#EAF3FB; color:var(--sky-deep); font-weight:600; cursor:pointer;
+  }
+  .check-updates-btn:hover{background:var(--sky-deep); color:#fff;}
+
+  .access-section{margin:22px 0 4px;}
+  .access-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;}
+  .access-head h3{font-family:'Teko',sans-serif; font-size:20px; font-weight:600; margin:0;}
+  .access-head p{font-size:11.5px; color:var(--ink-soft); margin:0;}
+  .access-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px;}
+  .access-card{
+    background:var(--card); border:1px solid var(--line); border-radius:12px; padding:11px 12px;
+  }
+  .access-card .ac-name{font-size:13px; font-weight:600; display:flex; justify-content:space-between; align-items:baseline;}
+  .access-card .ac-count{font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--ink-soft);}
+  .ac-bar{height:6px; border-radius:4px; background:var(--grey-bg); margin:7px 0 6px; overflow:hidden;}
+  .ac-bar-fill{height:100%; border-radius:4px; background:var(--sky-deep);}
+  .ac-bar-fill.met{background:var(--green);}
+  .ac-bar-fill.risk{background:var(--amber);}
+  .ac-bar-fill.off{background:var(--coral);}
+  .ac-status{font-size:10.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.03em;}
+  .ac-status.met{color:var(--green);}
+  .ac-status.ontrack{color:var(--sky-deep);}
+  .ac-status.risk{color:var(--amber);}
+  .ac-status.off{color:var(--coral);}
+  .modal-footer{margin-top:16px; display:flex; justify-content:space-between; align-items:center;}
+  .save-btn{
+    background:var(--navy); color:#fff; border:none; border-radius:10px; padding:11px 18px;
+    font-size:14px; font-weight:600; cursor:pointer; width:100%;
+  }
+  .save-btn:hover{background:var(--navy-2);}
+
+  /* settings modal specifics */
+  .settings-section h3{
+    font-size:12px; text-transform:uppercase; letter-spacing:0.07em; color:var(--ink-soft);
+    margin:18px 0 8px; font-weight:700;
+  }
+  .settings-section h3:first-child{margin-top:0;}
+  .settings-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  .check-status-box{
+    display:none; border-radius:10px; padding:11px 13px; margin-top:10px; font-size:13px; line-height:1.5;
+  }
+  .check-status-box.show{display:block;}
+  .check-status-box .csb-head{display:flex; justify-content:space-between; align-items:center; font-weight:700; gap:10px;}
+  .check-status-box .csb-close{
+    background:none; border:none; cursor:pointer; font-size:12px; color:inherit; opacity:0.65; padding:2px 4px; flex-shrink:0;
+  }
+  .check-status-box .csb-close:hover{opacity:1;}
+  .check-status-box #checkStatusBody{font-weight:400; margin-top:3px;}
+  .check-status-box.status-progress{background:var(--paper); border:1px solid var(--sky); color:var(--ink);}
+  .check-status-box.status-success{background:var(--green-bg); border:1px solid var(--green); color:#12321F;}
+  .check-status-box.status-review{background:var(--amber-bg); border:1px solid var(--amber); color:#3A2705;}
+  .check-status-box.status-failure{background:var(--coral-bg); border:1px solid var(--coral); color:#3A1512;}
+  .default-pill{
+    display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.03em;
+    background:var(--sky); color:#fff; border-radius:5px; padding:2px 7px; vertical-align:middle; margin-left:6px;
+  }
+  .settings-grid label{font-size:12px; color:var(--ink-soft); display:block; margin-bottom:3px;}
+  .settings-grid input{width:100%; border:1px solid var(--line); border-radius:8px; padding:7px 9px; font-size:13px; font-family:'JetBrains Mono',monospace;}
+  .price-table{width:100%; border-collapse:collapse; font-size:12.5px; margin-top:4px;}
+  .price-table th{text-align:left; font-weight:600; color:var(--ink-soft); font-size:11px; padding-bottom:4px;}
+  .price-table td{padding:3px 4px 3px 0;}
+  .price-table input{width:100%; border:1px solid var(--line); border-radius:6px; padding:5px 7px; font-family:'JetBrains Mono',monospace; font-size:12.5px;}
+
+  .toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--navy); color:#fff; padding:10px 18px; border-radius:999px; font-size:13px;
+    z-index:100; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s;
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(-6px);}
+  footer{text-align:center; font-size:11px; color:var(--ink-soft); padding:10px 0 30px;}
+  /* ---------- Print (A4, one page) ---------- */
+  .print-only{display:none;}
+  @media print{
+    html, body{height:auto !important; margin:0 !important; padding:0 !important;}
+    body > *{ display:none !important; }
+    body > #printView{
+      display:block !important; position:static !important; width:auto !important;
+      font-family:'Inter',system-ui,sans-serif; color:#101C33; -webkit-print-color-adjust:exact; print-color-adjust:exact;
+    }
+    @page{ size:A4; margin:12mm 18mm; }
+  }
+  .pv-header{display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid #101C33; padding-bottom:8px; margin-bottom:14px;}
+  .pv-header h1{font-family:'Teko',sans-serif; font-size:30px; font-weight:700; margin:0;}
+  .pv-header .pv-meta{font-size:10.5px; color:#5B6B80; text-align:right;}
+  .pv-section-title{font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.05em; color:#5B6B80; margin:16px 0 7px;}
+  .pv-access-table{width:100%; border-collapse:collapse; margin-bottom:4px; table-layout:fixed;}
+  .pv-access-table th, .pv-access-table td{border:1px solid #D8DFE7; padding:7px 10px; font-size:12px; text-align:left;}
+  .pv-access-table th{background:#F3F6FA; font-weight:700;}
+  .pv-fixtures-table{width:100%; border-collapse:collapse; table-layout:fixed;}
+  .pv-fixtures-table col.pv-col-date{width:10%;}
+  .pv-fixtures-table col.pv-col-opp{width:17%;}
+  .pv-fixtures-table col.pv-col-ko{width:10%;}
+  .pv-fixtures-table col.pv-col-seat{width:13%;}
+  .pv-fixtures-table col.pv-col-net{width:11%;}
+  .pv-fixtures-table th{background:#101C33; color:#fff; font-size:10.5px; text-transform:uppercase; letter-spacing:0.03em; padding:7px 8px; text-align:left;}
+  .pv-fixtures-table td{border:1px solid #D8DFE7; padding:7px 8px; font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .pv-fixtures-table tr:nth-child(even) td{background:#F8FAFC;}
+  .pv-status-cell{text-align:center; font-family:'JetBrains Mono',monospace; font-weight:700; font-size:13px; border-radius:3px;}
+  .pv-opp{font-weight:600; white-space:normal; overflow:visible; text-overflow:clip; line-height:1.2;}
+  .pv-rivalry{color:#D9544B; font-weight:700;}
+  .pv-footer{display:flex; justify-content:space-between; margin-top:16px; padding-top:9px; border-top:2px solid #101C33; font-size:12px;}
+  .pv-footer .pv-foot-item strong{font-family:'JetBrains Mono',monospace; font-size:15px; display:block; margin-top:2px;}
+  .pv-legend{font-size:9.5px; color:#5B6B80; margin-top:9px; line-height:1.5;}
+
+  /* ---------- Available-tickets flyer (portrait, for external sharing) ---------- */
+  .av-slim-header{border-bottom:2px solid #101C33; padding-bottom:6px; margin-bottom:12px;}
+  .av-slim-title-row{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:6px;}
+  .av-slim-title{font-family:'Teko',sans-serif; font-size:22px; font-weight:700; color:#101C33; letter-spacing:0.01em;}
+  .av-asat{font-size:17px; font-weight:800; color:#fff; background:#101C33; padding:3px 12px; border-radius:6px; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .av-slim-meta{font-size:9px; color:#5B6B80; display:block; margin-top:2px;}
+  .av-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px 10px;}
+  .av-fixture{border:1px solid #D8DFE7; border-left:4px solid #6CABDD; border-radius:8px; padding:7px 10px; display:flex; justify-content:space-between; align-items:center; break-inside:avoid;}
+  .av-fixture .av-f-left .av-f-date{font-size:12px; text-transform:uppercase; letter-spacing:0.03em; color:#3E86C4; font-weight:800;}
+  .av-fixture .av-f-left .av-f-opp{font-family:'Teko',sans-serif; font-size:17px; font-weight:600; color:#101C33; line-height:1.1; margin-top:1px;}
+  .av-fixture .av-f-left .av-f-opp .av-rivalry{color:#D9544B;}
+  .av-fixture .av-f-left .av-f-ko{font-size:12px; color:#101C33; font-weight:700; margin-top:2px;}
+  .av-conf, .av-prov{
+    font-size:8px; border-radius:4px; padding:0px 4px; margin-left:3px; font-weight:700;
+    text-transform:uppercase; letter-spacing:0.03em; vertical-align:1px;
+  }
+  .av-conf{color:#0C7A3C; background:#CFF3DC;}
+  .av-prov{color:#A9670F; background:#FDE9C7;}
+  .av-fixture .av-f-right{text-align:right; white-space:nowrap; padding-left:10px;}
+  .av-fixture .av-count{font-family:'Teko',sans-serif; font-size:20px; font-weight:700; color:#3E86C4; line-height:1;}
+  .av-fixture .av-count.av-count-zero{color:#B4670A;}
+  .av-fixture .av-count.av-count-muted{color:#9AA6B2; font-size:18px;}
+  .av-fixture.av-fixture-played{border-left-color:#C3CCD6; opacity:0.72;}
+  .av-fixture .av-count-label{font-size:7.5px; text-transform:uppercase; letter-spacing:0.03em; color:#5B6B80;}
+  .av-cta{background:#EEF6FC; border:2px solid #6CABDD; border-radius:10px; padding:10px 16px; margin-top:14px; text-align:center;}
+  .av-cta .av-cta-line{font-size:12.5px; color:#142032; margin:0 0 4px;}
+  .av-cta .av-cta-phone{font-family:'Teko',sans-serif; font-size:26px; font-weight:700; color:#101C33; letter-spacing:0.02em;}
+  .av-empty{padding:24px; text-align:center; color:#5B6B80; font-size:13px; border:1px dashed #D8DFE7; border-radius:10px;}
+  .av-footer{margin-top:12px; padding-top:6px; border-top:1px solid #D8DFE7; font-size:8.5px; color:#9AA6B2; text-align:center;}
+
+  /* ---------- App lock (deterrent only — see APP_AUTH_HASH comment in the script) ---------- */
+  body.sk-locked > *:not(#lockOverlay){ display:none !important; }
+  body:not(.sk-locked) #lockOverlay{ display:none !important; }
+  .lock-overlay{
+    position:fixed; inset:0; z-index:200; background:linear-gradient(160deg, var(--navy), var(--navy-2));
+    display:flex; align-items:center; justify-content:center; padding:20px;
+  }
+  .lock-card{
+    background:var(--card); border-radius:18px; padding:32px 26px; width:100%; max-width:340px;
+    box-shadow:0 20px 60px rgba(0,0,0,0.35); text-align:center;
+  }
+  .lock-eyebrow{font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--sky-deep); font-weight:700; margin:0 0 2px;}
+  .lock-title{font-family:'Teko',sans-serif; font-size:32px; font-weight:700; margin:0 0 20px; color:var(--navy);}
+  .lock-field{text-align:left; margin-bottom:12px;}
+  .lock-field label{font-size:12px; color:var(--ink-soft); display:block; margin-bottom:4px;}
+  .lock-field input{width:100%; border:1px solid var(--line); border-radius:9px; padding:10px 12px; font-size:14px; box-sizing:border-box;}
+  .lock-btn{
+    width:100%; background:var(--navy); color:#fff; border:none; border-radius:10px; padding:12px;
+    font-size:14px; font-weight:600; cursor:pointer; margin-top:6px;
+  }
+  .lock-btn:disabled{opacity:0.6; cursor:default;}
+  .lock-btn:hover:not(:disabled){background:var(--navy-2);}
+  .lock-error{color:var(--coral); font-size:12.5px; margin:12px 0 0; min-height:16px;}
+</style>
+</head>
+<body>
+
+<div class="lock-overlay" id="lockOverlay" style="display:none;">
+  <div class="lock-card">
+    <p class="lock-eyebrow" id="lockClub">SeatKeeper</p>
+    <h1 class="lock-title">Season Tickets</h1>
+    <div id="lockFormArea">
+      <div class="lock-field"><label>Username</label><input type="text" id="lockUsername" autocomplete="username"></div>
+      <div class="lock-field"><label>Password</label><input type="password" id="lockPassword" autocomplete="current-password"></div>
+      <button type="button" class="lock-btn" id="lockSubmitBtn" onclick="attemptUnlock()">Unlock</button>
+      <p class="lock-error" id="lockError"></p>
+    </div>
+  </div>
+</div>
+
+
+<header class="top">
+  <div class="top-row">
+    <div>
+      <p class="eyebrow" id="headerEyebrow"></p>
+      <h1 class="title" id="headerTitle">Season Tickets</h1>
+      <p class="subtitle" id="headerSubtitle"></p>
+    </div>
+    <div class="top-actions">
+      <div class="top-actions-row">
+        <button class="settings-btn" onclick="openSettings()">⚙ Settings</button>
+        <button class="settings-btn" onclick="printSeason()">🖶 Print</button>
+        <button class="settings-btn" onclick="printAvailable()">📄 Share available</button>
+      </div>
+      <span class="version-tag" id="appVersion"></span>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="label">Total Outlay</div><div class="value mono" id="statOutlay">—</div></div>
+    <div class="stat"><div class="label">Recovered</div><div class="value pos mono" id="statRecovered">—</div></div>
+    <div class="stat"><div class="label">Net Cost</div><div class="value mono" id="statNet">—</div></div>
+    <div class="stat"><div class="label">Seats Used</div><div class="value mono" id="statUsed">—</div></div>
+  </div>
+</header>
+
+<div class="next-fixture">
+  <div class="next-card" id="nextCard">
+    <div>
+      <div class="nf-label">Next home game</div>
+      <div class="nf-opp" id="nfOpp">—</div>
+      <div class="nf-meta" id="nfMeta">—</div>
+    </div>
+    <div class="nf-countdown" id="nfCountdown">—</div>
+  </div>
+</div>
+
+<div class="freshness-bar" id="freshnessBar"></div>
+<div class="exchange-alert-wrap" id="exchangeAlert"></div>
+
+<main>
+  <div class="access-section" id="accessSection">
+    <div class="access-head">
+      <h3>Match access this season</h3>
+      <p id="accessThresholdLabel">Min. <span id="accessThresholdVal">10</span> phone uses per ticket</p>
+    </div>
+    <div class="access-grid" id="accessGrid"></div>
+  </div>
+
+  <div class="controls">
+    <button class="tab active" data-filter="all" id="tabAll">All</button>
+    <button class="tab" data-filter="upcoming">Upcoming</button>
+    <button class="tab" data-filter="forsale">For sale</button>
+    <button class="tab" data-filter="action">Needs action</button>
+    <div class="spacer"></div>
+  </div>
+  <div class="legend">
+    <span><span class="dot c-pending"></span>Pending</span>
+    <span><span class="dot c-attending"></span>Attending</span>
+    <span><span class="dot c-guest"></span>Guest</span>
+    <span><span class="dot c-listed"></span>Listed</span>
+    <span><span class="dot c-sold"></span>Sold</span>
+    <span><span class="dot c-unused"></span>Unused</span>
+    <span><span class="dot c-exchanged"></span>Exchanged</span>
+    <span><span class="dot c-transferred"></span>Transferred</span>
+  </div>
+
+  <div id="fixtureList"></div>
+</main>
+
+<footer id="storageFooter">Data stored privately · not shared</footer>
+
+<!-- Fixture modal -->
+<div class="overlay" id="fixtureOverlay">
+  <div class="modal" id="fixtureModal"></div>
+</div>
+
+<!-- Settings modal -->
+<div class="overlay" id="settingsOverlay">
+  <div class="modal" id="settingsModal"></div>
+</div>
+
+<!-- Changelog modal -->
+<div class="overlay" id="changelogOverlay">
+  <div class="modal" id="changelogModal"></div>
+</div>
+
+<!-- Fixture data import modal (dates/kick-offs/scores only — never ticket data) -->
+<div class="overlay" id="fixtureImportOverlay">
+  <div class="modal" id="fixtureImportModal"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div id="printView" class="print-only"></div>
+
+<script>
+/* =====================================================================
+   Semantic versioning (MAJOR.MINOR.PATCH):
+     MAJOR — breaking change to how data is structured/stored
+     MINOR — any functional/code change: new feature, changed behaviour,
+             reworked logic (default bump for normal briefing changes)
+     PATCH — bug fix only, no behaviour change intended
+
+   CHANGELOG lives as data below (newest first) so it can also power the
+   in-app "View changelog" button in Settings — one source of truth
+   instead of a comment that drifts out of sync with the real thing.
+   ===================================================================== */
+const CHANGELOG = [
+  {version:'2.0.0', date:'2026-12-13', notes:[
+    'SeatKeeper: a club-neutral, multi-user season-ticket tracker, built from the Man City tracker (v1.39.0). Breaking data-structure change, so this is a new major version.',
+    'Everything that was hardcoded is now data in your own cloud copy: club, season, venue text, seats (any number, names, initials, seat numbers, annual cost), ticket types and prices, currencies, rival list, fixtures, contacts and colour scheme.',
+    'Fixtures, kick-off times, results and confirmed/provisional flags now live on each fixture record. The old fixtureOverrides patch layer is gone.',
+    'Old v1.x cloud copies can be imported: Settings → Cloud sync → Import from an old v1.x copy. The old gist is only read, never changed.'
+  ]}
+];
+const APP_VERSION = CHANGELOG[0].version;
+const SCHEMA = 2;
+
+/* ================= DATA MODEL (schema 2) =================
+   Four things hold everything:
+     config       club, colours, season, venue, currencies, ticket types + prices, rivals, options
+     seats        [{id, name, initials, seatNo, cost}]   (id is a stable slug; names can change)
+     FIXTURES     [{id, opp, date:'YYYY-MM-DD', kickoff, koStatus:'confirmed'|'provisional', score}]
+     assignments  { fixtureId: { seatId: {status, ...} } }
+   plus `settings` for contacts, the phone number on the flyer and the fixture-check date. */
+
+const STATUS_META = {
+  pending:     {label:'Pending — no action yet',               color:'c-pending',     code:'Pending',   printCode:'PEND'},
+  attending:   {label:'Attending',                                  color:'c-attending',   code:'Attending', printCode:'ATTN'},
+  guest:       {label:'Guest using seat',                           color:'c-guest',       code:'Guest',     printCode:'GUES'},
+  listed:      {label:'Listed on the {ex} — outcome pending',  color:'c-listed',      code:'Listed',    printCode:'LIST'},
+  sold:        {label:'Sold privately',                             color:'c-sold',        code:'Sold',      printCode:'SOLD'},
+  unused:      {label:'Unused — wasted',                       color:'c-unused',      code:'Unused',    printCode:'UNUS'},
+  exchanged:   {label:'Sold via the {ex}',                          color:'c-exchanged',   code:'Exchange',  printCode:'EXCH'},
+  transferred: {label:'Transferred (1 game, via the club)',         color:'c-transferred', code:'Transfer',  printCode:'XFER'},
+};
+function statusLabel(k){ return STATUS_META[k].label.replace('{ex}', (config && config.exchangeName) || 'club exchange'); }
+// Statuses where the phone the tickets live on is actually used to get in. Exchanged and
+// Transferred entry happens through the buyer's or recipient's own account; Unused means nobody enters.
+const COUNTS_TOWARD_ACCESS = new Set(['attending','guest','sold']);
+
+// Preset rival lists offered in setup. Only suggestions — the list is always editable.
+const BIG6 = ['Arsenal','Chelsea','Liverpool','Manchester City','Manchester United','Tottenham Hotspur'];
+
+function defaultConfig(){
+  return {
+    club:{ name:'', short:'' },
+    colours:{ primary:'#1E293B', secondary:'#38BDF8' },
+    season:'',
+    venue:{ stadium:'', stand:'', block:'', row:'' },
+    currency:{ code:'GBP', symbol:'£' },
+    // Optional second currency, for resale guides quoted in another currency. rate = how many
+    // primary units one secondary unit buys (e.g. primary EUR, secondary GBP, 1.17).
+    secondary:{ on:false, code:'EUR', symbol:'€', rate:1, rateSetDate:'' },
+    priceBases:[ {id:'std', label:'Standard', cur:'primary'}, {id:'fnf', label:'Friends & family', cur:'primary'} ],
+    ticketTypes:[ {id:'adult', label:'Adult', prices:{std:0, fnf:0}} ],
+    rivals:[],
+    rivalLabel:'Big game',
+    phoneUses:{ on:false, min:10 },     // club-specific "phone uses per ticket" access tracker
+    exchangeName:'club exchange',
+    exchangeWindowDays:14,
+    totalGames:0
+  };
+}
+function defaultSettings(){
+  return { contacts:[], reservationPhone:'', fixtureDataCheckedOn:'' };
+}
+function defaultSeatState(){
+  return {
+    status:'pending', guestName:'', buyerName:'', recipientName:'', amount:'', note:'',
+    ticketType:'', priceBasis:'', contactId:'', paid:false
+  };
+}
+
+/* ================= STATE ================= */
+let config = defaultConfig();
+let settings = defaultSettings();
+let seats = [];          // [{id,name,initials,seatNo,cost}]
+let FIXTURES = [];       // [{id,opp,date,kickoff,koStatus,score}]
+let SEATS = [];          // seat ids, derived from `seats`
+let assignments = {};
+let currentFilter = 'all';
+let openFixtureId = null;
+let bulkSelectedSeats = new Set();
+let bulkStatus = 'attending';
+
+function rebuildDerived(){
+  SEATS = seats.map(s=>s.id);
+  FIXTURES.sort((a,b)=> (a.date||'').localeCompare(b.date||'') || a.id.localeCompare(b.id));
+}
+function seatById(id){ return seats.find(s=>s.id===id) || {id, name:id, initials:id.slice(0,2).toUpperCase(), seatNo:'', cost:0}; }
+function seatName(id){ return seatById(id).name; }
+function seatInit(id){ return seatById(id).initials; }
+function seatNo(id){ return seatById(id).seatNo; }
+function seatCostOf(id){ return Number(seatById(id).cost) || 0; }
+function fixtureById(fid){ return FIXTURES.find(f=>f.id===fid); }
+function isRival(f){
+  const r = (config.rivals||[]).map(x=>String(x).trim().toLowerCase());
+  return r.includes(String(f.opp||'').trim().toLowerCase());
+}
+function clubShort(){ return config.club.short || config.club.name || 'Home'; }
+
+function ensureAssignment(fid){
+  if(!assignments[fid]) assignments[fid] = {};
+  SEATS.forEach(s=>{ if(!assignments[fid][s]) assignments[fid][s] = defaultSeatState(); });
+}
+
+/* ---- merge helpers: a save from any older v2 build still loads, new fields get defaults ---- */
+function isObj(x){ return x && typeof x==='object' && !Array.isArray(x); }
+function mergeConfig(saved){
+  const d = defaultConfig();
+  if(!isObj(saved)) return d;
+  const out = d;
+  ['club','colours','venue','currency','secondary','phoneUses'].forEach(k=>{
+    out[k] = Object.assign({}, d[k], isObj(saved[k]) ? saved[k] : {});
+  });
+  ['season','rivalLabel','exchangeName'].forEach(k=>{ if(typeof saved[k]==='string') out[k] = saved[k]; });
+  ['exchangeWindowDays','totalGames'].forEach(k=>{ if(Number.isFinite(Number(saved[k]))) out[k] = Number(saved[k]); });
+  if(Array.isArray(saved.rivals)) out.rivals = saved.rivals.map(String);
+  if(Array.isArray(saved.priceBases) && saved.priceBases.length){
+    out.priceBases = saved.priceBases.filter(b=>b && b.id).map(b=>({id:String(b.id), label:String(b.label||b.id), cur: b.cur==='secondary'?'secondary':'primary'}));
+  }
+  if(Array.isArray(saved.ticketTypes) && saved.ticketTypes.length){
+    out.ticketTypes = saved.ticketTypes.filter(t=>t && t.id).map(t=>({id:String(t.id), label:String(t.label||t.id), prices: isObj(t.prices)?Object.assign({},t.prices):{}}));
+  }
+  out.phoneUses.on = !!out.phoneUses.on;
+  out.secondary.on = !!out.secondary.on;
+  return out;
+}
+function mergeSettings(saved){
+  const out = defaultSettings();
+  if(!isObj(saved)) return out;
+  if(Array.isArray(saved.contacts)) out.contacts = saved.contacts.filter(c=>c && c.id && c.name).map(c=>({id:String(c.id), name:String(c.name), phone:String(c.phone||'')}));
+  if(typeof saved.reservationPhone==='string') out.reservationPhone = saved.reservationPhone;
+  if(typeof saved.fixtureDataCheckedOn==='string') out.fixtureDataCheckedOn = saved.fixtureDataCheckedOn;
+  return out;
+}
+function mergeSeats(saved){
+  if(!Array.isArray(saved)) return [];
+  const taken = new Set();
+  return saved.filter(s=>s && (s.id||s.name)).map(s=>{
+    const id = uniqueId(slugify(s.id || s.name), taken);
+    return { id, name:String(s.name||id), initials:String(s.initials||'').slice(0,4), seatNo:String(s.seatNo||''), cost:Number(s.cost)||0 };
+  });
+}
+function mergeFixtures(saved){
+  if(!Array.isArray(saved)) return [];
+  const taken = new Set();
+  return saved.filter(f=>f && f.opp).map(f=>({
+    id: uniqueId(String(f.id||'f'), taken),
+    opp: String(f.opp),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(String(f.date||'')) ? String(f.date) : '',
+    kickoff: String(f.kickoff||''),
+    koStatus: f.koStatus==='confirmed' ? 'confirmed' : 'provisional',
+    score: String(f.score||'')
+  }));
+}
+function mergeAssignments(saved, fixtureList, seatList){
+  const merged = {};
+  fixtureList.forEach(f=>{
+    merged[f.id] = {};
+    seatList.forEach(s=>{
+      const savedSeat = saved && saved[f.id] && saved[f.id][s.id];
+      merged[f.id][s.id] = Object.assign(defaultSeatState(), isObj(savedSeat) ? savedSeat : {});
+    });
+  });
+  return merged;
+}
+
+function slugify(s){
+  const t = String(s||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+  return t || 'seat';
+}
+function uniqueId(base, taken){
+  let id = base, n = 2;
+  while(taken.has(id)){ id = base + '-' + n; n++; }
+  taken.add(id);
+  return id;
+}
+function defaultInitials(name, taken){
+  const words = String(name||'').trim().split(/\s+/).filter(Boolean);
+  let cand = words.length>1 ? words.map(w=>w[0]).join('').slice(0,3).toUpperCase() : (words[0]||'?').slice(0,1).toUpperCase();
+  let len = 1; const base = (words[0]||'?').toUpperCase();
+  while(taken && taken.has(cand) && len < base.length){ len++; cand = base.slice(0,len); }
+  let n = 2; while(taken && taken.has(cand)){ cand = base.slice(0,1) + n; n++; }
+  if(taken) taken.add(cand);
+  return cand;
+}
+
+/* ================= WHOLE-STATE PAYLOAD ================= */
+function applyState(p){
+  config = mergeConfig(p.config);
+  settings = mergeSettings(p.settings);
+  seats = mergeSeats(p.seats);
+  FIXTURES = mergeFixtures(p.fixtures);
+  rebuildDerived();
+  assignments = mergeAssignments(p.assignments, FIXTURES, seats);
+  if(!config.totalGames) config.totalGames = FIXTURES.length;
+}
+function buildPayload(){
+  return {
+    app: 'seatkeeper',
+    schema: SCHEMA,
+    appVersion: APP_VERSION,
+    updatedAt: new Date().toISOString(),
+    config, settings, seats, fixtures: FIXTURES, assignments,
+    // Read by the GitHub Actions reminders, which can't see anything inside index.html
+    exchangeWindowDays: exchangeWindow(),
+    notify: { club: clubShort(), currency: config.currency.symbol, exchange: config.exchangeName },
+    fixtureSnapshot: FIXTURES.map(f=>({ id:f.id, opp:f.opp, date:f.date, kickoff:f.kickoff||'' }))
+  };
+}
+
+/* ================= MIGRATION: v1.x (Man City tracker) -> schema 2 =================
+   A v1 payload is {settings, assignments, seats:[names], fixtureSnapshot:[{id,opp,date,kickoff}], ...}.
+   Seats were keyed by name; fixtures lived in code. Three things never reached the cloud copy and
+   must be supplied: venue text, seat numbers and initials. extras = {club, venue, seats:{name:{initials,seatNo}}}. */
+function isV1Payload(p){ return !!(p && typeof p==='object' && !p.schema && p.settings && p.assignments); }
+
+function migrateV1(p, extras){
+  extras = extras || {};
+  const s = isObj(p.settings) ? p.settings : {};
+  const snap = Array.isArray(p.fixtureSnapshot) ? p.fixtureSnapshot : [];
+  if(!snap.length) throw new Error('that copy has no fixture list in the cloud yet — open the old app once (v1.35.0 or later), let it sync, then try again');
+  const todayStr = new Date().toISOString().slice(0,10);
+  const over = isObj(s.fixtureOverrides) ? s.fixtureOverrides : {};
+  const kos = isObj(s.kickoffs) ? s.kickoffs : {};
+
+  const fixtures = snap.map(f=>{
+    const o = over[f.id] || {};
+    const date = o.date || f.date || '';
+    return {
+      id: String(f.id), opp: String(f.opp), date,
+      kickoff: String(f.kickoff || kos[f.id] || ''),
+      koStatus: o.koStatus || (date && date <= todayStr ? 'confirmed' : 'provisional'),
+      score: String(o.score || '')
+    };
+  });
+
+  const names = Array.isArray(p.seats) && p.seats.length ? p.seats : Object.keys(s.seatCost || {});
+  const idTaken = new Set(), initTaken = new Set();
+  const seatsOut = names.map(n=>{
+    const ex = (extras.seats && extras.seats[n]) || {};
+    const id = uniqueId(slugify(n), idTaken);
+    if(ex.initials) initTaken.add(ex.initials);
+    return { id, name:String(n), initials: ex.initials ? String(ex.initials) : '', seatNo: String(ex.seatNo||''), cost: Number((s.seatCost||{})[n])||0 };
+  });
+  seatsOut.forEach(x=>{ if(!x.initials) x.initials = defaultInitials(x.name, initTaken); });
+  const idByName = {}; seatsOut.forEach(x=>{ idByName[x.name] = x.id; });
+
+  const asg = {};
+  Object.keys(p.assignments || {}).forEach(fid=>{
+    asg[fid] = {};
+    Object.keys(p.assignments[fid] || {}).forEach(n=>{
+      if(idByName[n]) asg[fid][idByName[n]] = p.assignments[fid][n];
+    });
+  });
+
+  const resale = isObj(s.resale) ? s.resale : {};
+  const hasFx = Number(s.fxRate) > 0;
+  const cfg = defaultConfig();
+  cfg.club = Object.assign({}, cfg.club, extras.club || {});
+  cfg.colours = Object.assign({}, cfg.colours, (extras.colours || {}));
+  cfg.season = String(s.seasonLabel || p.season || '');
+  cfg.venue = Object.assign({}, cfg.venue, extras.venue || {});
+  cfg.currency = { code:'EUR', symbol:'€' };
+  cfg.secondary = hasFx ? { on:true, code:'GBP', symbol:'£', rate:Number(s.fxRate), rateSetDate:String(s.fxRateSetDate||'') } : defaultConfig().secondary;
+  cfg.priceBases = [
+    {id:'gbp', label:'Standard (GBP, converted)', cur:'secondary'},
+    {id:'eur', label:'Standard (EUR)', cur:'primary'},
+    {id:'fnf', label:'Friends & family', cur:'primary'}
+  ];
+  const typeLabels = {adult:'Adult', child:'Child', student:'Student'};
+  cfg.ticketTypes = Object.keys(typeLabels).filter(k=>resale[k]).map(k=>({
+    id:k, label:typeLabels[k], prices:{ gbp:Number(resale[k].gbp)||0, eur:Number(resale[k].eur)||0, fnf:Number(resale[k].fnf)||0 }
+  }));
+  if(!cfg.ticketTypes.length) cfg.ticketTypes = defaultConfig().ticketTypes;
+  const clubName = String(cfg.club.name||'').toLowerCase();
+  cfg.rivals = BIG6.filter(n=>n.toLowerCase()!==clubName && fixtures.some(f=>f.opp.toLowerCase()===n.toLowerCase()));
+  cfg.rivalLabel = 'Big 6';
+  cfg.phoneUses = { on:true, min: Number(s.minPhoneUses)||10 };
+  cfg.exchangeName = 'club exchange';
+  cfg.exchangeWindowDays = Number(p.exchangeWindowDays || s.exchangeWindowDays) || 14;
+  cfg.totalGames = Number(s.totalGames) || fixtures.length;
+
+  const st = defaultSettings();
+  st.contacts = Array.isArray(s.contacts) ? s.contacts : [];
+  st.reservationPhone = String(s.reservationPhone || '');
+  st.fixtureDataCheckedOn = String(s.fixtureDataCheckedOn || '');
+
+  // Old per-seat records carried ticketType/priceBasis values that still exist in the new lists.
+  return { schema:SCHEMA, config:cfg, settings:st, seats:seatsOut, fixtures, assignments:asg };
+}
+
+/* ================= APP LOCK (device-only deterrent) =================
+   The hash lives in this browser's localStorage, so the lock is per device and needs no file
+   edits. It stops someone picking up an already-signed-in phone; it is not real security.
+   The season data itself is protected by the GitHub token, not by this lock. */
+async function sha256Hex(str){
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function authCredentialString(username, password){
+  return (username||'').trim().toLowerCase() + '::' + (password||'');
+}
+function lockHash(){ return ckGet(CK.lock); }
+async function setAppLock(userId, passId){
+  const u = document.getElementById(userId).value;
+  const p = document.getElementById(passId).value;
+  if(!u.trim() || !p){ showToast('Enter both a username and a password'); return false; }
+  if(!window.crypto || !window.crypto.subtle){ showToast('The lock needs https — use the live web address'); return false; }
+  const hash = await sha256Hex(authCredentialString(u,p));
+  ckPut(CK.lock, hash);
+  ckPut(CK.unlocked, hash);   // this device stays unlocked; others will ask
+  showToast('App lock on for this device');
+  return true;
+}
+function removeAppLock(){
+  if(!confirm('Turn off the app lock on this device?')) return;
+  ckPut(CK.lock, ''); ckPut(CK.unlocked, '');
+  showToast('App lock off');
+  openSettings();
+}
+// Clears this device's unlocked flag and reloads straight into the lock screen.
+function lockAppNow(){
+  ckPut(CK.unlocked, '');
+  location.reload();
+}
+let unlockAttempts = 0;
+async function attemptUnlock(){
+  const btn = document.getElementById('lockSubmitBtn');
+  const err = document.getElementById('lockError');
+  const username = document.getElementById('lockUsername').value;
+  const password = document.getElementById('lockPassword').value;
+  if(!window.crypto || !window.crypto.subtle){
+    err.textContent = 'Can\'t verify here — open this app via its https:// address, not as a local file.';
+    return;
+  }
+  btn.disabled = true;
+  const hash = await sha256Hex(authCredentialString(username, password));
+  if(hash === lockHash()){
+    ckPut(CK.unlocked, hash);
+    document.body.classList.remove('sk-locked');
+    err.textContent = '';
+    initApp();
+  }else{
+    unlockAttempts++;
+    err.textContent = 'Incorrect username or password.';
+    const wait = Math.min(unlockAttempts * 700, 3000);
+    setTimeout(()=>{ btn.disabled = false; }, wait);
+  }
+}
+
+/* ================= STORAGE =================
+   Everything is one JSON blob in this browser's localStorage (the offline cache), and,
+   when cloud sync is on, the same shape in the user's own secret gist. Device-only secrets
+   (token, gist id, API key, lock) are separate localStorage keys and never leave the device. */
+const LS_KEY = 'sk:data';
+let needsSetup = false;
+
+function localSnapshot(){
+  return { schema:SCHEMA, appVersion:APP_VERSION, config, settings, seats, fixtures:FIXTURES, assignments };
+}
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+function persistLocal(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(localSnapshot())); return true; }
+  catch(e){ showToast('Could not save changes on this device'); return false; }
+}
+async function loadData(){
+  const saved = loadLocal();
+  if(saved && saved.schema === SCHEMA){
+    applyState(saved);
+    needsSetup = !(config.club.name && seats.length);
+  }else{
+    needsSetup = true;
+  }
+  FIXTURES.forEach(f=>ensureAssignment(f.id));
+  applyTheme();
+  render();
+}
+// Local write only — used by the cloud pull, which must not push straight back what it just pulled.
+async function saveLocalOnly(){ persistLocal(); }
+async function saveAll(){ persistLocal(); scheduleCloudPush(); }
+async function saveSettings(){ await saveAll(); }
+async function saveAssignments(){ await saveAll(); }
+
+/* ================= CLOUD SYNC (GitHub Gist) =================
+   Local storage is per-browser, so the same file opened on a phone and a laptop
+   keeps two separate copies. This layer keeps one shared copy in a secret GitHub
+   Gist and syncs it: pull on open, push (debounced) after any change.
+
+   The token is a GitHub personal access token with Gists write permission. It is
+   stored in this browser's localStorage only — it is never written into the Gist,
+   never exported in a backup file, and never leaves this device except as an
+   Authorization header to api.github.com. Each device is set up once.
+
+   Note "secret" gist means unlisted, not private — anyone with the URL can read
+   it. Fine for fixture/seat data; don't put anything sensitive in this app. */
+const GIST_FILENAME = 'seatkeeper.json';
+const GH_API = 'https://api.github.com';
+const CK = { token:'sk:ghToken', gist:'sk:gistId', stamp:'sk:remoteStamp', last:'sk:lastSync', anthropicKey:'sk:anthropicKey', unlocked:'sk:unlocked', lock:'sk:lockHash', ntfy:'sk:ntfyTopic' };
+
+function ckGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function ckPut(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
+function cloudToken(){ return ckGet(CK.token); }
+function anthropicKey(){ return ckGet(CK.anthropicKey); }
+function cloudGistId(){ return ckGet(CK.gist); }
+function cloudEnabled(){ return !!(cloudToken() && cloudGistId()); }
+
+let cloudBusy = false;
+let cloudLastError = '';
+let cloudPushTimer = null;
+
+async function ghFetch(path, opts){
+  opts = opts || {};
+  const res = await fetch(GH_API + path, Object.assign({}, opts, {
+    headers: Object.assign({
+      'Accept': 'application/vnd.github+json',
+      'Authorization': 'Bearer ' + cloudToken(),
+      'X-GitHub-Api-Version': '2022-11-28'
+    }, opts.headers || {})
+  }));
+  if(!res.ok){
+    if(res.status===401) throw new Error('token rejected (401) — check it hasn\'t expired');
+    if(res.status===403) throw new Error('forbidden (403) — token may lack Gists write permission');
+    if(res.status===404) throw new Error('gist not found (404) — wrong ID, or token can\'t see it');
+    throw new Error('GitHub returned HTTP ' + res.status);
+  }
+  return res.status===204 ? null : res.json();
+}
+
+
+
+async function readGistPayload(gist){
+  const files = gist && gist.files || {};
+  const file = files[GIST_FILENAME] || Object.values(files)[0];
+  if(!file) throw new Error('that gist has no data file in it');
+  let text = file.content;
+  if(file.truncated || text == null){
+    const r = await fetch(file.raw_url);
+    text = await r.text();
+  }
+  let parsed;
+  try{ parsed = JSON.parse(text); }catch(e){ throw new Error('that gist doesn\'t hold readable data'); }
+  if(!parsed || typeof parsed !== 'object') throw new Error('that gist doesn\'t hold readable data');
+  return parsed;
+}
+// A SeatKeeper (schema 2) payload only. v1.x data is imported through importV1Payload, never pulled in place.
+function checkV2(parsed){
+  if(isV1Payload(parsed)) throw new Error('that gist holds data from the old v1.x app — use "Import from an old v1.x copy" instead');
+  if(!parsed || parsed.schema !== SCHEMA || !isObj(parsed.config) || !Array.isArray(parsed.seats) || !Array.isArray(parsed.fixtures))
+    throw new Error('that gist isn\'t SeatKeeper data');
+  return parsed;
+}
+
+async function cloudPull(opts){
+  opts = opts || {};
+  if(!cloudEnabled()) return false;
+  cloudBusy = true; updateSyncUI();
+  try{
+    const gist = await ghFetch('/gists/' + cloudGistId());
+    const payload = checkV2(await readGistPayload(gist));
+    applyState(payload);
+    FIXTURES.forEach(f=>ensureAssignment(f.id));
+    needsSetup = false;
+    await saveLocalOnly();
+    ckPut(CK.stamp, payload.updatedAt || '');
+    ckPut(CK.last, new Date().toISOString());
+    cloudLastError = '';
+    applyTheme();
+    render();
+    if(!opts.silent) showToast('Pulled latest from cloud');
+    // A copy written by an older build may lack the reminder snapshot; write it.
+    if(!payload.fixtureSnapshot || !payload.notify) scheduleCloudPush();
+    return true;
+  }catch(e){
+    cloudLastError = e.message;
+    if(!opts.silent) showToast('Sync failed — ' + e.message);
+    return false;
+  }finally{
+    cloudBusy = false; updateSyncUI();
+  }
+}
+
+async function cloudPush(opts){
+  opts = opts || {};
+  if(!cloudEnabled()) return false;
+  cloudBusy = true; updateSyncUI();
+  try{
+    // Conflict guard: if the cloud copy changed since we last saw it, another
+    // device has written. Ask rather than silently overwriting.
+    if(!opts.force){
+      let remoteStamp = '';
+      try{
+        const remote = await ghFetch('/gists/' + cloudGistId());
+        remoteStamp = (await readGistPayload(remote)).updatedAt || '';
+      }catch(e){ /* treat as unknown; proceed to write */ }
+      const known = ckGet(CK.stamp);
+      if(remoteStamp && known && remoteStamp !== known){
+        cloudBusy = false; updateSyncUI();
+        const when = new Date(remoteStamp).toLocaleString('en-GB');
+        const overwrite = confirm('The cloud copy was changed on another device (' + when + ').\n\nOK — overwrite it with this device\'s data.\nCancel — discard this device\'s change and pull the cloud copy down instead.');
+        if(!overwrite){ await cloudPull({}); return false; }
+        cloudBusy = true; updateSyncUI();
+      }
+    }
+    const payload = buildPayload();
+    await ghFetch('/gists/' + cloudGistId(), {
+      method: 'PATCH',
+      body: JSON.stringify({ files: { [GIST_FILENAME]: { content: JSON.stringify(payload, null, 2) } } })
+    });
+    ckPut(CK.stamp, payload.updatedAt);
+    ckPut(CK.last, new Date().toISOString());
+    cloudLastError = '';
+    if(!opts.silent) showToast('Pushed to cloud');
+    return true;
+  }catch(e){
+    cloudLastError = e.message;
+    if(!opts.silent) showToast('Sync failed — ' + e.message);
+    return false;
+  }finally{
+    cloudBusy = false; updateSyncUI();
+  }
+}
+
+function scheduleCloudPush(){
+  if(!cloudEnabled()) return;
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(()=>{ cloudPushTimer = null; cloudPush({silent:true}); }, 1200);
+}
+
+function syncSummary(){
+  if(!cloudEnabled()) return 'Data stored in this browser only · cloud sync off · won\'t follow you to another device';
+  if(cloudBusy) return 'Syncing with GitHub Gist…';
+  if(cloudLastError) return 'Cloud sync problem — ' + cloudLastError;
+  const last = ckGet(CK.last);
+  return 'Synced to GitHub Gist' + (last ? ' · last sync ' + new Date(last).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}) : '');
+}
+function updateSyncUI(){
+  const f = document.getElementById('storageFooter');
+  if(f) f.textContent = syncSummary();
+  const s = document.getElementById('syncStatus');
+  if(s) s.textContent = syncSummary();
+}
+function setSyncStatus(msg){
+  const s = document.getElementById('syncStatus');
+  if(s) s.textContent = msg;
+}
+
+function normaliseGistId(raw){
+  const v = (raw||'').trim().replace(/\/$/,'');
+  if(!v) return '';
+  const parts = v.split('/');
+  return parts[parts.length-1].split('#')[0].split('?')[0];
+}
+
+// Creates a new secret gist holding the current state and keeps the token for this device.
+async function createGistNow(token){
+  ckPut(CK.token, token);
+  const payload = buildPayload();
+  const gist = await ghFetch('/gists', {
+    method: 'POST',
+    body: JSON.stringify({
+      description: 'SeatKeeper — season ticket data',
+      public: false,
+      files: { [GIST_FILENAME]: { content: JSON.stringify(payload, null, 2) } }
+    })
+  });
+  ckPut(CK.gist, gist.id);
+  ckPut(CK.stamp, payload.updatedAt);
+  ckPut(CK.last, new Date().toISOString());
+  cloudLastError = '';
+  return gist.id;
+}
+async function cloudCreateGist(){
+  const token = (document.getElementById('ghTokenInput').value||'').trim();
+  if(!token){ setSyncStatus('Paste a token first.'); return; }
+  setSyncStatus('Creating gist and uploading this device\'s data…');
+  try{
+    await createGistNow(token);
+    showToast('Cloud sync on — data uploaded');
+    openSettings();
+  }catch(e){
+    ckPut(CK.token, '');
+    setSyncStatus('Could not create the gist — ' + e.message);
+  }
+}
+
+// Reads an old v1.x gist (read only — nothing is ever written back to it).
+async function fetchV1Gist(token, gistId){
+  ckPut(CK.token, token);
+  try{
+    const gist = await ghFetch('/gists/' + gistId);
+    const p = await readGistPayload(gist);
+    if(!isV1Payload(p)) throw new Error('that gist isn\'t from the old v1.x app');
+    return p;
+  }finally{
+    ckPut(CK.token, '');   // only kept once the new gist exists
+  }
+}
+// Migrates a v1 payload into this device's data. Does not touch the cloud.
+function importV1Payload(p, extras){
+  const v2 = migrateV1(p, extras);
+  applyState(v2);
+  FIXTURES.forEach(f=>ensureAssignment(f.id));
+  needsSetup = false;
+  applyTheme();
+  persistLocal();
+  render();
+}
+
+async function cloudConnectExisting(){
+  const token = (document.getElementById('ghTokenInput').value||'').trim();
+  const id = normaliseGistId(document.getElementById('gistIdInput').value);
+  if(!token || !id){ setSyncStatus('Both a token and a gist ID are needed.'); return; }
+  const ok = confirm('Connect to that gist and pull it down?\n\nThis replaces the season data currently held in this browser with the cloud copy.');
+  if(!ok){ setSyncStatus('Cancelled.'); return; }
+  ckPut(CK.token, token);
+  ckPut(CK.gist, id);
+  ckPut(CK.stamp, '');
+  const pulled = await cloudPull({});
+  if(!pulled){ ckPut(CK.gist,''); setSyncStatus('Could not connect — ' + cloudLastError); return; }
+  openSettings();
+}
+
+function cloudDisconnect(){
+  const ok = confirm('Turn off cloud sync on this device?\n\nThe token is removed from this browser. The gist and your data are left untouched, and this browser keeps its own local copy.');
+  if(!ok) return;
+  clearTimeout(cloudPushTimer); cloudPushTimer = null;
+  ckPut(CK.token,''); ckPut(CK.gist,''); ckPut(CK.stamp,''); ckPut(CK.last,'');
+  cloudLastError = '';
+  showToast('Cloud sync off');
+  openSettings();
+}
+
+function copyGistId(){
+  const id = cloudGistId();
+  if(!id) return;
+  navigator.clipboard.writeText(id).then(
+    ()=>showToast('Gist ID copied'),
+    ()=>setSyncStatus('Gist ID: ' + id)
+  );
+}
+
+/* ================= EXCHANGE REMINDERS (ntfy push) ================= */
+function ntfyTopic(){ return ckGet(CK.ntfy); }
+function generateNtfyTopic(){
+  if(ntfyTopic() && !confirm('Replace the current topic? You will need to update the NTFY_TOPIC secret on GitHub and re-subscribe in the ntfy app.')) return;
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  const buf = new Uint8Array(20);
+  crypto.getRandomValues(buf);
+  let t = 'seatkeeper-';
+  buf.forEach(b=>{ t += chars[b % chars.length]; });
+  ckPut(CK.ntfy, t);
+  openSettings();
+}
+function copyNtfyTopic(){
+  const t = ntfyTopic();
+  if(!t) return;
+  navigator.clipboard.writeText(t).then(()=>showToast('Topic copied'), ()=>showToast(t));
+}
+async function sendNtfyTest(){
+  const t = ntfyTopic();
+  if(!t){ showToast('Generate a topic first'); return; }
+  try{
+    const r = await fetch('https://ntfy.sh/' + encodeURIComponent(t), {
+      method:'POST',
+      headers:{ 'Title':'SeatKeeper - test', 'Tags':'ticket' },
+      body:'Test notification. If you can read this, push alerts are working on this device.'
+    });
+    showToast(r.ok ? 'Test sent - check your phone' : 'ntfy replied ' + r.status);
+  }catch(e){
+    showToast('Could not reach ntfy.sh - ' + e.message);
+  }
+}
+function exchangeSettingsHTML(){
+  const topic = ntfyTopic();
+  const gid = cloudGistId();
+  return `
+    <div class="settings-section">
+      <h3>Exchange alerts</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">From the number of days set below before a fixture, you get a push notification every morning while any seat is still Pending, until each is decided or Listed. The front page also shows a banner. Notifications come from a free daily GitHub Action via ntfy.sh, so they arrive even when the app is closed.</p>
+      <div style="display:flex; gap:8px; align-items:center; margin:0 0 10px;">
+        <label for="xaDays" style="font-size:12.5px;">Start alerts</label>
+        <input type="number" id="xaDays" min="1" max="60" value="${exchangeWindow()}" style="width:64px;" onchange="setExchangeWindow(this.value)">
+        <span style="font-size:12.5px;">days before each fixture</span>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        ${topic ? `<code style="font-size:12px;background:var(--card);border:1px solid var(--line);padding:5px 8px;border-radius:6px;">${topic}</code>
+          <button type="button" class="backup-btn" onclick="copyNtfyTopic()">Copy topic</button>
+          <button type="button" class="backup-btn" onclick="sendNtfyTest()">Send test notification</button>
+          <button type="button" class="backup-btn" onclick="generateNtfyTopic()">New topic</button>`
+        : `<button type="button" class="backup-btn" onclick="generateNtfyTopic()">Generate topic</button>`}
+      </div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 4px;"><strong>One-off setup</strong></p>
+      <ol style="font-size:11.5px;color:var(--ink-soft);margin:0;padding-left:18px;line-height:1.5;">
+        <li>Install the free <strong>ntfy</strong> app on each phone that should be alerted and subscribe to the topic above.</li>
+        <li>In the GitHub repo: Settings &rarr; Secrets and variables &rarr; Actions. Add a <strong>secret</strong> named <code>NTFY_TOPIC</code> (the topic above) and a <strong>variable</strong> named <code>GIST_ID</code>${gid ? ' (<code>' + gid + '</code>)' : ''}.</li>
+        <li>Add the workflow file <code>.github/workflows/exchange-reminder.yml</code> (Add file &rarr; Create new file, type the full path).</li>
+        <li>Actions tab &rarr; Exchange reminder &rarr; Run workflow, to test.</li>
+      </ol>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">The topic works like a password: anyone who knows it can read or send to it. ntfy.sh will see opponent names and seat counts. GitHub pauses scheduled workflows after about 60 days of no repo activity, so if alerts stop, re-enable the workflow in the Actions tab.</p>
+    </div>
+  `;
+}
+
+/* ================= HELPERS ================= */
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtMoney(n){
+  const v = Number(n)||0;
+  return config.currency.symbol + v.toLocaleString('en-GB',{minimumFractionDigits:0, maximumFractionDigits:0});
+}
+function totalGames(){ return Number(config.totalGames) || FIXTURES.length || 1; }
+function perGameValue(seatId){ return seatCostOf(seatId) / totalGames(); }
+// Price guide for one ticket type on one price basis, in the primary currency.
+function computeSuggestedPrice(typeId, baseId){
+  const t = config.ticketTypes.find(x=>x.id===typeId) || config.ticketTypes[0];
+  const b = config.priceBases.find(x=>x.id===baseId) || config.priceBases[0];
+  if(!t || !b) return 0;
+  const price = Number(t.prices && t.prices[b.id]) || 0;
+  return b.cur === 'secondary' ? price * (Number(config.secondary.rate) || 1) : price;
+}
+// Money actually recovered for one seat on one fixture, by status.
+function seatRecoveredValue(seat, st){
+  if(st.status==='sold') return Number(st.amount)||0;                 // private sale, price you set
+  if(st.status==='exchanged') return perGameValue(seat);               // club exchange: fixed 1/N of the season price
+  if(st.status==='guest') return Number(st.amount)||0;                 // usually free, fee optional
+  if(st.status==='transferred') return Number(st.amount)||0;           // fee optional, paid externally
+  return 0; // pending, attending, listed (outcome pending), unused
+}
+function fixtureDate(f){ return new Date((f.date || '9999-12-31') + 'T12:00:00'); }
+function fixtureDateStr(f){ return f.date || ''; }
+function getScore(fid){
+  const f = fixtureById(fid);
+  return (f && f.score) ? f.score : null;
+}
+function koOf(fid){ const f = fixtureById(fid); return (f && f.kickoff) ? f.kickoff : 'TBC'; }
+function koStatus(fid){ const f = fixtureById(fid); return f && f.koStatus === 'confirmed' ? 'confirmed' : 'provisional'; }
+function koTagHTML(fid){
+  return koStatus(fid) === 'confirmed'
+    ? '<span class="conf-tag">Confirmed</span>'
+    : '<span class="prov-tag">Provisional</span>';
+}
+function dow(f){ return fixtureDate(f).toLocaleDateString('en-GB',{weekday:'short'}); }
+function dnum(f){ return fixtureDate(f).getDate(); }
+function mon(f){ return fixtureDate(f).toLocaleDateString('en-GB',{month:'short'}); }
+function isPast(f){ return fixtureDate(f) < new Date(); }
+function fixtureNetValue(fid){
+  ensureAssignment(fid);
+  let val = 0;
+  SEATS.forEach(s=>{ val += seatRecoveredValue(s, assignments[fid][s]); });
+  return val;
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1600);
+}
+// Theme: club colours drive the CSS variables (full contrast logic arrives with the theming stage).
+function applyTheme(){
+  const root = document.documentElement.style;
+  const p = (config.colours && config.colours.primary) || '#1E293B';
+  const s = (config.colours && config.colours.secondary) || '#38BDF8';
+  root.setProperty('--navy', p);
+  root.setProperty('--navy-2', p);
+  root.setProperty('--sky', s);
+  root.setProperty('--sky-deep', s);
+  const tc = document.querySelector('meta[name="theme-color"]');
+  if(tc) tc.setAttribute('content', p);
+}
+
+/* ================= RENDER: STATS ================= */
+function renderStats(){
+  const outlay = SEATS.reduce((sum,s)=>sum+seatCostOf(s),0);
+  let recovered = 0, used = 0, total = FIXTURES.length*SEATS.length;
+  FIXTURES.forEach(f=>{
+    ensureAssignment(f.id);
+    SEATS.forEach(s=>{
+      const st = assignments[f.id][s];
+      recovered += seatRecoveredValue(s, st);
+      if(st.status==='attending' || st.status==='guest') used++;
+    });
+  });
+  const net = outlay - recovered;
+  document.getElementById('statOutlay').textContent = fmtMoney(outlay);
+  document.getElementById('statRecovered').textContent = fmtMoney(recovered);
+  const netEl = document.getElementById('statNet');
+  netEl.textContent = fmtMoney(net);
+  netEl.className = 'value mono ' + (net < outlay*0.5 ? 'pos' : '');
+  document.getElementById('statUsed').textContent = used + ' / ' + total;
+}
+
+function renderNextFixture(){
+  const now = new Date();
+  const upcoming = FIXTURES.filter(f=>f.date && fixtureDate(f) >= now).sort((a,b)=>fixtureDate(a)-fixtureDate(b));
+  if(!upcoming.length){
+    document.getElementById('nfOpp').textContent = FIXTURES.length ? 'Season complete' : 'No fixtures yet';
+    document.getElementById('nfMeta').textContent = FIXTURES.length ? 'See you next season' : 'Add fixtures in Settings';
+    document.getElementById('nfCountdown').textContent = '—';
+    return;
+  }
+  const f = upcoming[0];
+  const koText = koStatus(f.id) === 'confirmed' ? ' (confirmed)' : ' (provisional)';
+  document.getElementById('nfOpp').textContent = clubShort() + ' v ' + f.opp;
+  document.getElementById('nfMeta').textContent = fixtureDate(f).toLocaleDateString('en-GB',{weekday:'long', day:'numeric', month:'long'}) + ' · KO ' + koOf(f.id) + koText;
+  const days = Math.ceil((fixtureDate(f)-now)/(1000*60*60*24));
+  document.getElementById('nfCountdown').textContent = days<=0 ? 'Today' : days+' day'+(days===1?'':'s');
+}
+
+/* ================= RENDER: LIST ================= */
+function passesFilter(f){
+  const st = assignments[f.id];
+  if(currentFilter==='all') return true;
+  if(currentFilter==='upcoming') return !isPast(f);
+  if(currentFilter==='forsale') return SEATS.some(s=>st[s].status==='listed');
+  if(currentFilter==='action') return SEATS.some(s=>st[s].status==='pending') && !isPast(f);
+  return true;
+}
+
+// One-line summary shown on the main list per seat that's with someone — who has it,
+// and if a fee's involved, whether it's been paid. Answers "who has my tickets and have
+// they paid" without opening every fixture.
+function frontRowNote(s, seatSt){
+  if(!['guest','sold','transferred'].includes(seatSt.status)) return null;
+  let name = '';
+  if(seatSt.status==='guest') name = seatSt.guestName;
+  else if(seatSt.status==='sold') name = seatSt.buyerName;
+  else if(seatSt.status==='transferred') name = seatSt.recipientName;
+  const amt = Number(seatSt.amount)||0;
+  const bits = [];
+  if(name) bits.push(esc(name));
+  if(amt>0) bits.push(`<span class="${seatSt.paid?'fee-paid':'fee-owed'}">${fmtMoney(amt)} ${seatSt.paid?'paid':'owed'}</span>`);
+  if(!bits.length) return null;
+  return `<span class="fnote-seat">${esc(seatInit(s))}:</span> ${bits.join(' — ')}`;
+}
+
+function renderList(){
+  const container = document.getElementById('fixtureList');
+  container.innerHTML = '';
+  FIXTURES.filter(passesFilter).forEach(f=>{
+    ensureAssignment(f.id);
+    const st = assignments[f.id];
+    const div = document.createElement('div');
+    div.className = 'fixture' + (isPast(f) ? ' past':'');
+    div.onclick = ()=>openFixture(f.id);
+    const netVal = fixtureNetValue(f.id);
+    const score = getScore(f.id);
+    const metaLine = score
+      ? `<span class="score-tag">FT ${esc(score)}</span>`
+      : `KO ${esc(koOf(f.id))}${koTagHTML(f.id)}`;
+    div.innerHTML = `
+      <div class="frow-top">
+        <div class="fdate">
+          <div class="dow">${f.date ? dow(f) : ''}</div>
+          <div class="dnum">${f.date ? dnum(f) : '?'}</div>
+          <div class="mon">${f.date ? mon(f) : 'TBC'}</div>
+        </div>
+        <div class="fmid">
+          <div class="fopp">${esc(clubShort())} v ${esc(f.opp)} ${isRival(f) ? '<span class="rivalry">'+esc(config.rivalLabel||'Big game')+'</span>':''}</div>
+          <div class="fmeta">${metaLine}</div>
+        </div>
+        <div class="fnet">${netVal>0 ? '+'+fmtMoney(netVal) : ''}</div>
+      </div>
+      <div class="seats-full">
+        ${SEATS.map(s=>`
+          <div class="seat-col">
+            <div class="seat-initials">${esc(seatInit(s))}</div>
+            <div class="seat-chip ${STATUS_META[st[s].status].color}" title="${esc(seatName(s))}: ${esc(statusLabel(st[s].status))}">${STATUS_META[st[s].status].code}</div>
+          </div>`).join('')}
+      </div>
+      ${(()=>{ const notes = SEATS.map(s=>frontRowNote(s, st[s])).filter(Boolean); return notes.length ? `<div class="fcontacts">${notes.join(' · ')}</div>` : ''; })()}
+    `;
+    container.appendChild(div);
+  });
+  if(!container.children.length){
+    container.innerHTML = '<p style="text-align:center;color:var(--ink-soft);font-size:13px;padding:30px 0;">'
+      + (FIXTURES.length ? 'No fixtures match this filter.' : 'No fixtures yet — add them in Settings.') + '</p>';
+  }
+}
+
+function daysBetween(isoDate){
+  const then = new Date(isoDate+'T00:00:00');
+  const now = new Date();
+  return Math.floor((now - then) / (1000*60*60*24));
+}
+
+/* ================= EXCHANGE ALERT =================
+   Fixtures inside the alert window (settings.exchangeWindowDays, default 14) with any seat still Pending: nobody has decided
+   what to do with the ticket, so it risks going unsold. The same rule drives the daily
+   GitHub Actions push reminder (see .github/workflows/exchange-reminder.yml). */
+function exchangeWindow(){
+  const n = parseInt(config.exchangeWindowDays, 10);
+  return (n >= 1 && n <= 60) ? n : 14;
+}
+function setExchangeWindow(v){
+  const n = parseInt(v, 10);
+  if(!(n >= 1 && n <= 60)){ showToast('Enter a number from 1 to 60'); openSettings(); return; }
+  config.exchangeWindowDays = n;
+  saveSettings();
+  render();
+  showToast('Alert window set to ' + n + ' days');
+}
+function daysUntilFixture(f){
+  const d = new Date(fixtureDateStr(f)+'T00:00:00');
+  const t = new Date(); t.setHours(0,0,0,0);
+  return Math.round((d - t) / 86400000);
+}
+function exchangeAlertItems(){
+  const out = [];
+  FIXTURES.forEach(f=>{
+    const days = daysUntilFixture(f);
+    if(days < 0 || days > exchangeWindow()) return;
+    ensureAssignment(f.id);
+    const pending = SEATS.filter(s=>assignments[f.id][s].status === 'pending');
+    if(pending.length) out.push({f, days, pending});
+  });
+  return out;
+}
+function renderExchangeAlert(){
+  const el = document.getElementById('exchangeAlert');
+  if(!el) return;
+  const items = exchangeAlertItems();
+  if(!items.length){ el.innerHTML = ''; return; }
+  el.innerHTML = `<div class="xa-box">
+    <p class="xa-title">⚠ Action needed — list on the ${esc(config.exchangeName)}</p>
+    <p class="xa-sub">Within ${exchangeWindow()} days with seats still Pending. Decide who is going, or list them before they go unsold.</p>
+    ${items.map(({f,days,pending})=>{
+      const when = days === 0 ? 'today' : days === 1 ? 'tomorrow' : 'in ' + days + ' days';
+      const dstr = new Date(fixtureDateStr(f)+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+      return `<div class="xa-row">
+        <div class="xa-info" onclick="openFixture('${f.id}')">
+          <div class="xa-opp">v ${esc(f.opp)}</div>
+          <div class="xa-meta">${dstr} · ${when} · ${pending.length} Pending (${pending.map(p=>esc(seatName(p))).join(', ')})</div>
+        </div>
+        <button type="button" class="xa-btn" onclick="markFixtureListed('${f.id}')">Mark Listed</button>
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+async function markFixtureListed(fid){
+  const f = FIXTURES.find(x=>x.id===fid);
+  if(!f) return;
+  ensureAssignment(fid);
+  const pending = SEATS.filter(s=>assignments[fid][s].status === 'pending');
+  if(!pending.length) return;
+  if(!confirm('Mark ' + pending.map(seatName).join(', ') + ' as Listed for ' + clubShort() + ' v ' + f.opp + '?\n\nOnly do this once the ticket(s) are actually listed on the ' + config.exchangeName + '.')) return;
+  pending.forEach(s=>{ assignments[fid][s].status = 'listed'; });
+  await saveAssignments();
+  render();
+  showToast('Marked ' + pending.length + ' as Listed');
+}
+
+function renderFreshnessBar(){
+  const bar = document.getElementById('freshnessBar');
+  const fmtD = s => new Date(s+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const checked = settings.fixtureDataCheckedOn;
+  const fixtureStale = !checked || daysBetween(checked) > 14;
+  const fixturePill = `
+    <span class="freshness-pill ${fixtureStale?'stale':''}" title="Dates, kick-offs and results are a prompt to verify against the club's own site">
+      <span class="fp-dot"></span>${checked ? 'Fixtures &amp; results checked ' + fmtD(checked) + (fixtureStale ? ' — due a re-check' : '') : 'Fixtures not checked yet'}
+    </span>`;
+  let fxPill = '';
+  const sec = config.secondary;
+  if(sec && sec.on){
+    const fxStale = !sec.rateSetDate || daysBetween(sec.rateSetDate) > 365;
+    fxPill = `
+    <span class="freshness-pill ${fxStale?'stale':''}" title="${esc(sec.code)} to ${esc(config.currency.code)} rate, set once a year">
+      <span class="fp-dot"></span>FX rate (${esc(sec.symbol)}1 = ${esc(config.currency.symbol)}${esc(sec.rate)}) ${sec.rateSetDate ? 'set ' + fmtD(sec.rateSetDate) : 'not dated'}${fxStale ? ' — due its annual refresh' : ''}
+    </span>`;
+  }
+  bar.innerHTML = fixturePill + fxPill + `
+    <button type="button" class="check-updates-btn" onclick="openFixtureUpdateFlow()">🔄 Check for fixture updates</button>
+  `;
+}
+
+/* ================= FIXTURE UPDATE WORKFLOW (separate from ticket data) =================
+   This file can't fetch mancity.com itself — browsers don't allow a static page to pull
+   data from another site like that, whether it's viewed live in Claude or opened as a
+   plain download. So this one modal covers both halves of the real workflow:
+     1. Run the mcfc-fixture-update skill in a Claude chat (button copies the prompt +
+        opens mancity.com for a quick manual look meanwhile).
+     2. Paste or upload the small JSON file that comes back.
+   Applying it only ever patches settings.fixtureOverrides / settings.kickoffs — it never
+   touches assignments (seat status, sold/transferred, prices), so there's no risk to
+   ticket data, unlike replacing the whole app file. */
+function openFixtureUpdateFlow(){
+  const modal = document.getElementById('fixtureImportModal');
+  modal.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>Check for fixture updates</h2>
+        <div class="mh-meta">Patches dates, kick-offs &amp; results only — never touches ticket/seat data</div>
+      </div>
+      <button class="close-x" onclick="closeFixtureImport()">✕</button>
+    </div>
+
+    <div class="settings-section">
+      <h3>1. Run the check <span class="default-pill">Default</span></h3>
+      ${anthropicKey() ? `
+        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">One tap. If nothing's changed, this finishes on its own — no need to press Apply. If something has changed, it's shown below for you to check before applying.</p>
+        <button type="button" class="backup-btn" id="apiCheckBtn" onclick="checkForUpdatesViaAPI()">🔎 Check now</button>
+        <button type="button" class="backup-btn" onclick="clearAnthropicKey()">✕ Remove saved key</button>
+      ` : `
+        <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Paste an Anthropic Console API key (console.anthropic.com → API Keys) to run the check directly from this device, billed to your own Console credit — separate from a Claude subscription. Stored in this browser only, never synced or backed up.</p>
+        <div class="settings-grid">
+          <div><label>Console API key</label><input type="password" id="anthropicKeyInput" placeholder="sk-ant-…" autocomplete="off"></div>
+        </div>
+        <button type="button" class="backup-btn" style="margin-top:8px;" onclick="saveAnthropicKey()">💾 Save key</button>
+      `}
+      <div class="check-status-box" id="checkStatusBox">
+        <div class="csb-head">
+          <span id="checkStatusTitle"></span>
+          <button type="button" class="csb-close" id="checkStatusClose" onclick="closeCheckStatusBox()" style="display:none;">✕ Close</button>
+        </div>
+        <div id="checkStatusBody"></div>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>2. Review &amp; apply</h3>
+      <p style="font-size:12px;color:var(--ink-soft);margin:0 0 8px;">Only needed if the check above found something to review. You can also paste or upload a result from elsewhere.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+        <button type="button" class="backup-btn" onclick="document.getElementById('fixtureUpdateFileInput').click()">⬆ Upload file</button>
+        <input type="file" id="fixtureUpdateFileInput" accept="application/json,.json" style="display:none;" onchange="loadFixtureUpdateFile(this.files[0])">
+      </div>
+      <textarea id="fixtureImportText" rows="6" style="width:100%; font-family:'JetBrains Mono',monospace; font-size:12px; border:1px solid var(--line); border-radius:8px; padding:10px; resize:vertical;" placeholder='{"checkedOn":"2026-08-08","updates":{"f7":{"date":"2026-12-03","kickoff":"20:00"},"f1":{"score":"3-1"}}}'></textarea>
+      <p id="fixtureImportStatus" style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;"></p>
+    </div>
+
+    <div class="settings-section" style="opacity:0.7;">
+      <h3 style="font-size:13px;">Backup option</h3>
+      <p style="font-size:11px;color:var(--ink-soft);margin:0 0 6px;">No API key needed, but manual: copies a prompt for a separate Claude chat, then paste its answer into the box above yourself. Only worth using if the check above isn't working.</p>
+      <a href="#" onclick="checkForUpdates(); return false;" style="font-size:12px;color:var(--sky-deep);">📋 Copy prompt for a Claude chat</a>
+    </div>
+
+    <div class="modal-footer">
+      <button class="save-btn" onclick="applyFixtureImport()">Apply update</button>
+    </div>
+  `;
+  document.getElementById('fixtureImportOverlay').classList.add('show');
+}
+function closeFixtureImport(){
+  document.getElementById('fixtureImportOverlay').classList.remove('show');
+}
+function loadFixtureUpdateFile(file){
+  if(!file) return;
+  const statusEl = document.getElementById('fixtureImportStatus');
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    document.getElementById('fixtureImportText').value = reader.result;
+    if(statusEl) statusEl.textContent = `Loaded ${file.name} — review below, then Apply.`;
+  };
+  reader.onerror = ()=>{ if(statusEl) statusEl.textContent = 'Could not read that file.'; };
+  reader.readAsText(file);
+}
+
+/* ================= ANTHROPIC API (fixture check) =================
+   The user pastes their own Console API key (Settings → Fixture check). Stored in
+   this browser's localStorage only — never synced to the gist, never in a backup
+   export, never in the committed file. One paste per device, same trust model as
+   the GitHub token.
+
+   Patterns below follow lessons learned building this same integration elsewhere:
+   - anthropic-dangerous-direct-browser-access is required for any browser-origin call.
+   - Never send `temperature` — this model rejects it outright.
+   - Errors are triaged, not shown as one generic failure — a bad key and an
+     exhausted Console credit balance need different messages and different responses.
+   - A 400 mentioning "credit balance" / "quota" must NOT be retried — retrying an
+     out-of-credit account just fires the same failure again for no benefit.
+   - Retries change something about the request each time; repeating an identical
+     failed request against deterministic sampling reproduces the identical failure.
+   - JSON is defended even when asked for cleanly: strip fences, slice to the outer
+     braces, and if that still doesn't parse, walk the text and close whatever
+     brackets/strings were left open by a truncated reply rather than discarding it. */
+
+function jsonRepair(text){
+  let s = text.replace(/```json|```/g, '').trim();
+  const first = s.indexOf('{'), last = s.lastIndexOf('}');
+  if(first >= 0 && last > first) s = s.slice(first, last+1);
+  try{ return { value: JSON.parse(s), partial: false }; }catch(e){ /* fall through to repair */ }
+
+  // Truncated mid-object: track string/escape state and bracket depth, then close
+  // whatever's still open. Recovers most of a cut-off reply instead of discarding it.
+  let repaired = s, inString = false, escape = false;
+  const stack = [];
+  for(let i=0;i<s.length;i++){
+    const ch = s[i];
+    if(inString){
+      if(escape) escape = false;
+      else if(ch === '\\') escape = true;
+      else if(ch === '"') inString = false;
+      continue;
+    }
+    if(ch === '"') inString = true;
+    else if(ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']');
+    else if(ch === '}' || ch === ']') stack.pop();
+  }
+  if(inString) repaired += '"';
+  while(stack.length) repaired += stack.pop();
+  try{ return { value: JSON.parse(repaired), partial: true }; }
+  catch(e){ throw new Error('could not parse the response as JSON'); }
+}
+
+async function anthropicRequest(prompt, maxTokens){
+  const key = anthropicKey();
+  if(!key) throw Object.assign(new Error('no API key saved'), {code:'no-key'});
+
+  const controller = new AbortController();
+  // 30s was too tight once web_search is in play — Claude has to run one or more
+  // searches and read the results before it can answer, which routinely takes longer.
+  const timeout = setTimeout(()=>controller.abort(), 75000);
+  let response;
+  try{
+    response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-5',
+        max_tokens: maxTokens,
+        messages: [{ role: 'user', content: prompt }],
+        tools: [{ type: 'web_search_20250305', name: 'web_search' }]
+      })
+    });
+  }catch(e){
+    if(e.name === 'AbortError') throw Object.assign(new Error('timed out'), {code:'timeout'});
+    throw e;
+  }finally{
+    clearTimeout(timeout);
+  }
+
+  if(!response.ok){
+    let body = {};
+    try{ body = await response.json(); }catch(e){}
+    const msg = (body.error && body.error.message) || ('HTTP ' + response.status);
+    if(response.status === 401) throw Object.assign(new Error(msg), {code:'bad-key'});
+    if(response.status === 429) throw Object.assign(new Error(msg), {code:'rate-limited'});
+    if(response.status === 400 && /credit balance|quota/i.test(msg)) throw Object.assign(new Error(msg), {code:'no-credit'});
+    throw Object.assign(new Error(msg), {code:'http-'+response.status});
+  }
+
+  const data = await response.json();
+  const text = (data.content || []).filter(b=>b.type==='text').map(b=>b.text).join('\n');
+  const truncated = data.stop_reason === 'max_tokens';
+  return { text, truncated };
+}
+
+function saveAnthropicKey(){
+  const val = (document.getElementById('anthropicKeyInput').value||'').trim();
+  if(!val){ showToast('Paste a key first'); return; }
+  ckPut(CK.anthropicKey, val);
+  showToast('Key saved to this device');
+  openFixtureUpdateFlow(); // re-render the modal now that a key exists
+}
+function clearAnthropicKey(){
+  const ok = confirm('Remove the saved API key from this device? You\'ll need to paste it again to use "Check now" here.');
+  if(!ok) return;
+  ckPut(CK.anthropicKey, '');
+  showToast('Key removed');
+  openFixtureUpdateFlow();
+}
+
+function anthropicErrorMessage(e){
+  if(e.code === 'no-key') return 'No API key saved — add one in Settings → Fixture check.';
+  if(e.code === 'bad-key') return 'That API key was rejected — check it in Settings → Fixture check.';
+  if(e.code === 'no-credit') return 'Console credit balance is used up (console.anthropic.com — separate from a Claude subscription). Top it up, then try again.';
+  if(e.code === 'rate-limited') return 'Rate limited — wait a moment and try again.';
+  if(e.code === 'timeout') return 'Timed out — try again.';
+  return e.message || 'Something went wrong.';
+}
+
+// Copies a prompt naming the mcfc-fixture-update skill directly, and opens the official
+// fixtures page for a quick manual look — kept as a fallback that needs no API key.
+function checkForUpdates(){
+  const prompt = `Check ${config.club.name} ${config.season} home fixture changes and results since ${settings.fixtureDataCheckedOn || 'the start of the season'}.`;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(prompt).catch(()=>{});
+  }
+  window.open('https://www.mancity.com/fixtures/mens', '_blank');
+  showToast('Prompt copied — paste into a Claude chat');
+}
+
+// Checking a fixture months away wastes the whole search budget on something that
+// provably can't have an answer yet (broadcasters haven't picked those games). Only
+// worth asking about what could plausibly have changed: recently played, or coming up soon.
+function fixturesInCheckWindow(){
+  const now = new Date();
+  const recentCutoff = new Date(now); recentCutoff.setDate(recentCutoff.getDate()-4);   // catch a just-played result
+  const nearCutoff = new Date(now); nearCutoff.setDate(nearCutoff.getDate()+70);          // ~10 weeks — beyond this, TV picks genuinely don't exist yet
+  return FIXTURES.filter(f=>{
+    const d = fixtureDate(f);
+    // A played match with no result recorded is always worth asking about, however long
+    // ago it was — otherwise a missed result is never picked up once it's >4 days old.
+    if(d < now && !getScore(f.id)) return true;
+    return d >= recentCutoff && d <= nearCutoff;
+  });
+}
+
+function buildFixtureCheckPrompt(instruction){
+  const now = new Date();
+  const relevantFixtures = fixturesInCheckWindow();
+
+  const fixtureTable = relevantFixtures.map(f=>{
+    const d = fixtureDate(f).toISOString().slice(0,10);
+    const ko = f.kickoff || 'TBC';
+    const score = getScore(f.id) || '';
+    const played = fixtureDate(f) < now;
+    return `${f.id} | ${f.opp} | ${d} | KO ${ko} (${koStatus(f.id)})${score ? ' | FT '+score : (played ? ' | PLAYED - RESULT MISSING' : '')}`;
+  }).join('\n');
+
+  return `Check for ${config.club.name} ${config.season} men's first-team HOME fixture changes (postponements, kick-off time confirmations) and results, compared to what I already have below (last checked ${settings.fixtureDataCheckedOn}). Today is ${now.toISOString().slice(0,10)}.
+
+Only these fixtures are within range to plausibly have new information (played with no result recorded yet — find the final score; or within the next ~10 weeks — TV selections for anything further out haven't been made yet, so don't spend time on fixtures outside this list):
+${fixtureTable}
+
+Check TWO kinds of source, not just one:
+1. mancity.com/fixtures/mens — the club's own listing, and the only source that can confirm a fixture (see below).
+2. Premier League broadcast/TV selection news (Sky Sports, BBC Sport, or similar UK sports outlets) — the Premier League announces TV picks roughly 5–8 weeks out, and sports news sites usually report the new kick-off time a day or more before mancity.com's own page is updated to match. A kick-off time reported this way, from a dated, credible sports-news source, counts as a real change even if mancity.com hasn't caught up yet — use it.
+
+Confirmed status is different and stricter: only flip a fixture from provisional to confirmed once mancity.com's own site has actually dropped its "subject to change" flag. Never mark confirmed on assumption, and never confirm it just because a news site reported a TV pick — the club's own site is the only source for that specific field.
+
+For each one still marked "provisional", check whether mancity.com's site now shows the date & kick-off without a "subject to change" flag — if so it's confirmed.
+
+Respond with ONLY a JSON object, no markdown fences, no prose, in exactly this shape:
+{"checkedOn":"YYYY-MM-DD","updates":{"<fixture id>":{"date":"YYYY-MM-DD","kickoff":"HH:MM","score":"3-1","koStatus":"confirmed"}}}
+Only include a fixture in "updates" if something actually changed since what I gave you above (including a provisional fixture becoming confirmed, or a kick-off time moved for TV); omit keys that didn't change for that fixture. If nothing changed, return {"checkedOn":"YYYY-MM-DD","updates":{}}.${instruction ? '\n\n' + instruction : ''}`;
+}
+
+// Calls the Anthropic API with the user's own key. Retries change the request each
+// time rather than repeating it verbatim — deterministic sampling means an identical
+// retry reproduces an identical failure.
+// Drives the boxed status/results display — replaces a single subtle grey line with a
+// defined, colour-coded box so progress, success, and failure are unmistakable rather
+// than easy to miss. kind: 'progress' | 'success' | 'review' | 'failure'.
+function showCheckStatus(kind, title, bodyHTML, closable){
+  const box = document.getElementById('checkStatusBox');
+  if(!box) return;
+  box.className = 'check-status-box show status-' + kind;
+  document.getElementById('checkStatusTitle').textContent = title;
+  document.getElementById('checkStatusBody').innerHTML = bodyHTML || '';
+  document.getElementById('checkStatusClose').style.display = closable ? '' : 'none';
+}
+function closeCheckStatusBox(){
+  const box = document.getElementById('checkStatusBox');
+  if(box) box.classList.remove('show');
+}
+
+async function checkForUpdatesViaAPI(){
+  const btn = document.getElementById('apiCheckBtn');
+  if(!anthropicKey()){
+    showCheckStatus('failure', '✕ No API key', anthropicErrorMessage({code:'no-key'}), true);
+    return;
+  }
+  if(fixturesInCheckWindow().length === 0){
+    showCheckStatus('review', 'Nothing to check right now', 'No fixtures recently played or within the next ~10 weeks.', true);
+    return;
+  }
+  btn.disabled = true;
+
+  // What changes between retries depends on WHY the last attempt failed:
+  //  - timeout: the searches themselves are slow, not the reply length — a bigger
+  //    max_tokens budget doesn't help and can make it worse, so ask for a tighter
+  //    search budget instead and keep the token limit modest.
+  //  - anything else (truncated/malformed JSON): a bigger budget is the right fix.
+  let maxTokens = 1500;
+  let instruction = '';
+  let lastError = null;
+  const maxAttempts = 3;
+
+  for(let attempt=1; attempt<=maxAttempts; attempt++){
+    try{
+      showCheckStatus('progress',
+        attempt===1 ? 'Checking mancity.com…' : `Retrying — attempt ${attempt} of ${maxAttempts}`,
+        attempt===1 ? 'Asking Claude to search mancity.com and compare it to your current fixtures…' : 'Narrowing the search and trying again…',
+        false);
+      const { text, truncated } = await anthropicRequest(buildFixtureCheckPrompt(instruction), maxTokens);
+      const { value: parsed, partial } = jsonRepair(text);
+      if(!parsed || typeof parsed.updates !== 'object') throw new Error('unexpected response shape');
+
+      document.getElementById('fixtureImportText').value = JSON.stringify(parsed, null, 2);
+      const n = Object.keys(parsed.updates).length;
+      const reliable = !partial && !truncated;
+
+      if(n === 0 && reliable){
+        // Nothing to review — apply immediately so "last checked" still moves forward,
+        // rather than leaving Neil to click Apply on an empty diff for no reason. The
+        // panel itself stays open so the success box is actually seen before it closes.
+        const {applied} = applyFixtureUpdateData(parsed);
+        const checkedStr = new Date(settings.fixtureDataCheckedOn+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+        showCheckStatus('success', '✓ Up to date', `No changes found. Last checked date updated to ${checkedStr}. This will close itself shortly — or close it now.`, true);
+        setTimeout(closeCheckStatusBox, 4000);
+        btn.disabled = false;
+        return;
+      }
+
+      if(n > 0){
+        showCheckStatus('review', `${n} change${n>1?'s':''} found`,
+          (partial||truncated ? 'Reply was cut short — double-check the detail below.<br>' : '') +
+          'Review the JSON below, then press <strong>Apply update</strong> to finish.', true);
+      }else{
+        showCheckStatus('review', 'Reply was cut short', 'Couldn\'t confirm cleanly — review the JSON below before applying, or just try the check again.', true);
+      }
+      btn.disabled = false;
+      return;
+    }catch(e){
+      lastError = e;
+      // Out-of-credit and a bad key fail the same way every time — stop immediately.
+      if(e.code === 'no-credit' || e.code === 'bad-key' || e.code === 'no-key') break;
+      if(e.code === 'timeout'){
+        maxTokens = 1200;
+        instruction = attempt === 1
+          ? 'Use at most 2 targeted web searches total — one for mancity.com/fixtures/mens, one for Premier League TV picks/broadcast news for these fixtures. Skip broader exploratory searching.'
+          : `Use at most 1 web search — whichever of mancity.com or a Premier League TV-picks search is more likely to answer it for these specific fixtures. If a full check isn't possible that quickly, return {"checkedOn":"${new Date().toISOString().slice(0,10)}","updates":{}} rather than continuing to search.`;
+      }else{
+        maxTokens = Math.min(maxTokens * 2, 4000);
+        instruction = 'Return valid, complete JSON. Keep it compact.';
+      }
+    }
+  }
+  showCheckStatus('failure', '✕ Check failed', `${anthropicErrorMessage(lastError)} See "Backup option" below.`, true);
+  btn.disabled = false;
+}
+
+// Pure data step — patches fixtureOverrides/kickoffs and bumps the checked-date.
+// Shared by the manual "Apply update" button and the automatic zero-change path,
+// so the checked-date always moves forward the same way regardless of route.
+function applyFixtureUpdateData(parsed){
+  let applied = 0, skipped = 0;
+  Object.keys(parsed.updates).forEach(fid=>{
+    const f = fixtureById(fid);
+    if(!f){ skipped++; return; }
+    const patch = parsed.updates[fid] || {};
+    if(patch.date && /^\d{4}-\d{2}-\d{2}$/.test(patch.date)) f.date = patch.date;
+    if(patch.score) f.score = String(patch.score);
+    if(patch.kickoff) f.kickoff = String(patch.kickoff);
+    if(patch.koStatus === 'confirmed' || patch.koStatus === 'provisional') f.koStatus = patch.koStatus;
+    applied++;
+  });
+  rebuildDerived();
+  settings.fixtureDataCheckedOn = parsed.checkedOn || new Date().toISOString().slice(0,10);
+  saveSettings();
+  render();
+  return {applied, skipped};
+}
+
+function applyFixtureImport(){
+  const statusEl = document.getElementById('fixtureImportStatus');
+  const raw = document.getElementById('fixtureImportText').value.trim();
+  let parsed;
+  try{
+    parsed = JSON.parse(raw);
+  }catch(e){
+    statusEl.textContent = 'That isn\'t valid JSON — check it was copied in full and try again.';
+    return;
+  }
+  if(!parsed || typeof parsed !== 'object' || !parsed.updates || typeof parsed.updates !== 'object'){
+    statusEl.textContent = 'Unrecognised format — expecting {"checkedOn":"...", "updates":{...}}.';
+    return;
+  }
+  const {applied, skipped} = applyFixtureUpdateData(parsed);
+  closeFixtureImport();
+  const checkedStr = new Date(settings.fixtureDataCheckedOn+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+  showToast(applied === 0
+    ? `✓ Up to date — checked ${checkedStr}, no changes`
+    : `✓ Applied — ${applied} fixture${applied===1?'':'s'} updated${skipped?`, ${skipped} skipped`:''}`);
+}
+
+function computeAccessStats(){
+  const futureTotal = FIXTURES.filter(f=>!isPast(f)).length;
+  const stats = {};
+  SEATS.forEach(s=>{
+    let pastCount = 0, futureCount = 0;
+    FIXTURES.forEach(f=>{
+      ensureAssignment(f.id);
+      const st = assignments[f.id][s];
+      const counts = COUNTS_TOWARD_ACCESS.has(st.status);
+      if(isPast(f)){ if(counts) pastCount++; }
+      else { if(counts) futureCount++; }
+    });
+    const total = pastCount + futureCount;
+    const remainingGames = futureTotal; // games left to be played this season
+    const needed = Math.max(0, config.phoneUses.min - total); // more uses still required
+    const buffer = remainingGames - needed; // spare games once the requirement is covered
+    stats[s] = { total, remainingGames, needed, buffer };
+  });
+  return stats;
+}
+
+function renderAccessTracker(){
+  const sec = document.getElementById('accessSection');
+  if(sec) sec.style.display = config.phoneUses.on ? '' : 'none';
+  if(!config.phoneUses.on) return;
+  document.getElementById('accessThresholdVal').textContent = config.phoneUses.min;
+  const grid = document.getElementById('accessGrid');
+  const stats = computeAccessStats();
+  grid.innerHTML = SEATS.map(s=>{
+    const {total, buffer} = stats[s];
+    const threshold = config.phoneUses.min;
+    const pct = Math.min(100, Math.round((total/threshold)*100));
+    let statusClass, statusLabelText;
+    if(total >= threshold){ statusClass='met'; statusLabelText='Target met'; }
+    else if(buffer < 0){ statusClass='off'; statusLabelText='Off track'; }
+    else if(buffer <= 1){ statusClass='risk'; statusLabelText='At risk'; }
+    else { statusClass='ontrack'; statusLabelText='On track'; }
+    const barClass = statusClass==='met' ? 'met' : (statusClass==='off' ? 'off' : (statusClass==='risk' ? 'risk' : ''));
+    return `
+      <div class="access-card">
+        <div class="ac-name">${esc(seatName(s))} <span class="ac-count">${total}/${threshold}</span></div>
+        <div class="ac-bar"><div class="ac-bar-fill ${barClass}" style="width:${pct}%"></div></div>
+        <div class="ac-status ${statusClass}">${statusLabelText}</div>
+      </div>`;
+  }).join('');
+}
+
+function render(){
+  const v = config.venue;
+  const eyebrow = [v.stand, v.block, v.row].map(x=>String(x||'').trim()).filter(Boolean).join(' · ');
+  const setText = (id, t)=>{ const el = document.getElementById(id); if(el) el.textContent = t; };
+  setText('headerEyebrow', eyebrow);
+  setText('headerTitle', config.club.name ? config.club.name + ' — Season Tickets' : 'Season Tickets');
+  setText('headerSubtitle', [config.season, FIXTURES.length + ' home fixture' + (FIXTURES.length===1?'':'s'), v.stadium].filter(Boolean).join(' · '));
+  setText('tabAll', 'All ' + FIXTURES.length);
+  setText('lockClub', config.club.name || 'SeatKeeper');
+  document.title = config.club.name ? config.club.name + ' — Season Tickets' : 'SeatKeeper';
+  renderStats();
+  renderNextFixture();
+  renderFreshnessBar();
+  renderExchangeAlert();
+  renderAccessTracker();
+  renderList();
+}
+
+/* ================= PRINT: FULL SEASON ON ONE A4 PAGE ================= */
+function buildPrintView(){
+  const outlay = SEATS.reduce((sum,s)=>sum+seatCostOf(s),0);
+  let recovered = 0;
+  FIXTURES.forEach(f=>{ ensureAssignment(f.id); SEATS.forEach(s=>{ recovered += seatRecoveredValue(s, assignments[f.id][s]); }); });
+  const net = outlay - recovered;
+  const accessStats = computeAccessStats();
+  const threshold = config.phoneUses.min;
+  const printedOn = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  const v = config.venue;
+  const venueLine = [v.stadium, [v.stand, v.block, v.row].map(x=>String(x||'').trim()).filter(Boolean).join(' · ')].filter(Boolean).join(' · ');
+
+  const accessRows = SEATS.map(s=>{
+    const {total, buffer} = accessStats[s];
+    let tier;
+    if(total >= threshold) tier = 'Target met';
+    else if(buffer < 0) tier = 'Off track';
+    else if(buffer <= 1) tier = 'At risk';
+    else tier = 'On track';
+    return `<tr><td>${esc(seatName(s))} (${esc(seatInit(s))})</td><td>${total} / ${threshold}</td><td>${tier}</td></tr>`;
+  }).join('');
+  const accessBlock = config.phoneUses.on ? `
+    <div class="pv-section-title">Match access — minimum ${threshold} uses per ticket</div>
+    <table class="pv-access-table">
+      <tr><th>Seat holder</th><th>Uses</th><th>Status</th></tr>
+      ${accessRows}
+    </table>` : '';
+
+  const n = Math.max(SEATS.length, 1);
+  const fixedW = {date:10, opp:19, ko:10, net:11};
+  const seatW = Math.max(3, (100 - fixedW.date - fixedW.opp - fixedW.ko - fixedW.net) / n);
+  const colgroup = `<colgroup><col style="width:${fixedW.date}%"><col style="width:${fixedW.opp}%"><col style="width:${fixedW.ko}%">`
+    + SEATS.map(()=>`<col style="width:${seatW.toFixed(2)}%">`).join('') + `<col style="width:${fixedW.net}%"></colgroup>`;
+
+  const fixtureRows = FIXTURES.map(f=>{
+    ensureAssignment(f.id);
+    const st = assignments[f.id];
+    const scoreVal = getScore(f.id);
+    const koCell = scoreVal ? `FT ${esc(scoreVal)}` : esc(koOf(f.id));
+    const dateStr = f.date ? fixtureDate(f).toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : 'TBC';
+    const netVal = fixtureNetValue(f.id);
+    const statusCells = SEATS.map(s=>{
+      const code = STATUS_META[st[s].status].printCode;
+      const cls = STATUS_META[st[s].status].color;
+      return `<td class="pv-status-cell ${cls}">${code}</td>`;
+    }).join('');
+    return `<tr>
+      <td>${dateStr}</td>
+      <td class="pv-opp">${esc(f.opp)}${isRival(f) ? ' <span class="pv-rivalry">★</span>' : ''}</td>
+      <td>${koCell}</td>
+      ${statusCells}
+      <td style="text-align:right;">${netVal>0 ? fmtMoney(netVal) : '—'}</td>
+    </tr>`;
+  }).join('');
+
+  const fxBox = config.secondary.on
+    ? `<div class="pv-foot-item">FX rate<strong>${esc(config.secondary.symbol)}1 = ${esc(config.currency.symbol)}${esc(config.secondary.rate)}</strong></div>` : '';
+  const starKey = (config.rivals||[]).length ? `★ ${esc(config.rivalLabel||'big game')} &nbsp;·&nbsp; ` : '';
+
+  document.getElementById('printView').innerHTML = `
+    <div class="pv-header">
+      <h1>${esc(config.club.name || 'Season tickets')} — Season Tickets ${esc(config.season)}</h1>
+      <div class="pv-meta">${esc(venueLine)}${venueLine ? '<br>' : ''}Printed ${printedOn}</div>
+    </div>
+    ${accessBlock}
+    <div class="pv-section-title">All ${FIXTURES.length} home fixtures</div>
+    <table class="pv-fixtures-table${SEATS.length>6?' pv-dense':''}">
+      ${colgroup}
+      <thead><tr>
+        <th>Date</th><th>Opponent</th><th>KO</th>
+        ${SEATS.map(s=>`<th>${esc(seatInit(s))}</th>`).join('')}
+        <th style="text-align:right;">Net</th>
+      </tr></thead>
+      <tbody>${fixtureRows}</tbody>
+    </table>
+    <div class="pv-legend">${starKey}PEND pending · ATTN attending · GUES guest · LIST listed (${esc(config.exchangeName)}) · SOLD sold privately · UNUS unused · EXCH sold via ${esc(config.exchangeName)} · XFER transferred</div>
+    <div class="pv-footer">
+      <div class="pv-foot-item">Total outlay<strong>${fmtMoney(outlay)}</strong></div>
+      <div class="pv-foot-item">Recovered<strong>${fmtMoney(recovered)}</strong></div>
+      <div class="pv-foot-item">Net cost<strong>${fmtMoney(net)}</strong></div>
+      ${fxBox}
+    </div>
+  `;
+}
+
+function printSeason(){
+  buildPrintView();
+  setTimeout(()=>window.print(), 50); // let the print view paint before invoking the dialog
+}
+
+// "Available" means Pending — a seat holder hasn't claimed it for that fixture yet.
+// Deliberately doesn't say whose seat it is; that's internal detail nobody outside
+// the family needs, and keeps the flyer simple to scan.
+function buildAvailablePrintView(){
+  const printedOn = new Date().toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'});
+  const allFixtures = FIXTURES
+    .map(f=>{
+      ensureAssignment(f.id);
+      const count = SEATS.filter(s=>assignments[f.id][s].status==='pending').length;
+      return {f, count, played: isPast(f)};
+    })
+    .sort((a,b)=>fixtureDate(a.f)-fixtureDate(b.f));
+
+  const rowsHTML = allFixtures.map(({f,count,played})=>{
+    const confirmed = koStatus(f.id) === 'confirmed';
+    const score = getScore(f.id);
+    const dateStr = f.date ? fixtureDate(f).toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short'}) : 'Date TBC';
+
+    const koLine = played
+      ? (score ? `FT ${esc(score)}` : 'Played')
+      : `${esc(f.kickoff || 'KO TBC')} <span class="${confirmed?'av-conf':'av-prov'}">${confirmed?'Confirmed':'Provisional'}</span>`;
+
+    let rightHTML;
+    if(played){
+      rightHTML = `<div class="av-count av-count-muted">—</div><div class="av-count-label">Played</div>`;
+    }else if(count === 0){
+      rightHTML = `<div class="av-count av-count-zero">0</div><div class="av-count-label">tickets available</div>`;
+    }else{
+      rightHTML = `<div class="av-count">${count}</div><div class="av-count-label">${count===1?'ticket':'tickets'} available</div>`;
+    }
+
+    return `
+      <div class="av-fixture${played?' av-fixture-played':''}">
+        <div class="av-f-left">
+          <div class="av-f-date">${dateStr}</div>
+          <div class="av-f-opp">v ${esc(f.opp)}${isRival(f)?' <span class="av-rivalry">★</span>':''}</div>
+          <div class="av-f-ko">${koLine}</div>
+        </div>
+        <div class="av-f-right">
+          ${rightHTML}
+        </div>
+      </div>`;
+  }).join('');
+
+  const phone = settings.reservationPhone || '(add your number in Settings → Sharing)';
+  const metaBits = [config.venue.stadium, config.season, 'all ' + allFixtures.length + ' home fixtures'].filter(Boolean).map(esc);
+  const rivalKey = (config.rivals||[]).length ? ` · <span class="av-rivalry">★</span> ${esc(config.rivalLabel||'Big game')} opponent` : '';
+
+  document.getElementById('printView').innerHTML = `
+    <div class="av-slim-header">
+      <div class="av-slim-title-row">
+        <span class="av-slim-title">${esc(clubShort())} tickets available</span>
+        <span class="av-asat">As at ${printedOn}</span>
+      </div>
+      <span class="av-slim-meta">${metaBits.join(' · ')}${rivalKey}</span>
+    </div>
+
+    <div class="av-grid">${rowsHTML}</div>
+
+    <div class="av-cta">
+      <p class="av-cta-line">Message me privately to reserve your tickets or check pricing</p>
+      <div class="av-cta-phone">${esc(phone)}</div>
+    </div>
+
+    <div class="av-footer">Generated from the season ticket tracker · ${printedOn}</div>
+  `;
+}
+
+function printAvailable(){
+  buildAvailablePrintView();
+  // "Save as PDF" takes its file name from the page title, so add the date code to it.
+  const d = new Date();
+  const stamp = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  const originalTitle = document.title;
+  document.title = slugify(clubShort()) + '-tickets-available-' + stamp;
+  const restore = ()=>{ document.title = originalTitle; window.removeEventListener('afterprint', restore); };
+  window.addEventListener('afterprint', restore);
+  setTimeout(()=>window.print(), 50);
+}
+
+/* ================= FIXTURE MODAL ================= */
+function openFixture(fid){
+  openFixtureId = fid;
+  bulkSelectedSeats.clear();
+  bulkStatus = 'attending';
+  const f = fixtureById(fid);
+  if(!f) return;
+  ensureAssignment(fid);
+  const modal = document.getElementById('fixtureModal');
+
+  modal.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>${esc(clubShort())} v ${esc(f.opp)}</h2>
+        <div class="mh-meta">${f.date ? fixtureDate(f).toLocaleDateString('en-GB',{weekday:'long', day:'numeric', month:'long', year:'numeric'}) : 'Date to be confirmed'}</div>
+      </div>
+      <button class="close-x" onclick="closeFixture()">✕</button>
+    </div>
+    <div class="kickoff-row" style="flex-wrap:wrap;">
+      <label>Date</label>
+      <input type="date" id="dateInput" value="${esc(f.date)}">
+      <label>Kick-off</label>
+      <input type="text" id="koInput" value="${esc(f.kickoff || '')}" placeholder="e.g. 15:00 or TBC" style="width:100px;">
+      <select id="koStatusInput" class="status-select" style="width:auto;">
+        <option value="provisional" ${f.koStatus!=='confirmed'?'selected':''}>Provisional</option>
+        <option value="confirmed" ${f.koStatus==='confirmed'?'selected':''}>Confirmed</option>
+      </select>
+    </div>
+    <div class="mh-meta" style="margin-top:-12px;margin-bottom:14px;">Dates and kick-off times can change — check the club’s own site.</div>
+
+    <div class="bulk-toggle-row">
+      <label><input type="checkbox" id="selectAllSeats" onchange="toggleSelectAll(this.checked)"> Select multiple seats to apply the same status at once</label>
+    </div>
+    <div class="bulk-bar" id="bulkBar" style="display:none;"></div>
+
+    <div id="seatCards"></div>
+    <div class="modal-footer">
+      <button class="save-btn" onclick="saveFixture()">Save</button>
+    </div>
+  `;
+
+  const seatCards = modal.querySelector('#seatCards');
+  SEATS.forEach(s=>{
+    const st = assignments[fid][s];
+    const card = document.createElement('div');
+    card.className = 'seat-card';
+    card.innerHTML = `
+      <div class="sc-head">
+        <div class="sc-holder">
+          <input type="checkbox" class="bulk-select" data-seat="${s}" onchange="toggleBulkSeat('${s}', this.checked)">
+          <span class="dot ${STATUS_META[st.status].color}" style="width:10px;height:10px;"></span>${esc(seatName(s))} <span class="sc-seatno">${esc(seatNo(s))}</span>
+        </div>
+      </div>
+      <select class="status-select" data-seat="${s}" data-field="status" onchange="onStatusChange('${s}')">
+        ${Object.keys(STATUS_META).map(k=>`<option value="${k}" ${st.status===k?'selected':''}>${esc(statusLabel(k))}</option>`).join('')}
+      </select>
+      <div class="extra-fields-wrap" data-seat-extra="${s}"></div>
+    `;
+    seatCards.appendChild(card);
+    renderExtraFields(s, st);
+  });
+
+  document.getElementById('fixtureOverlay').classList.add('show');
+}
+
+function toggleBulkSeat(seat, checked){
+  if(checked) bulkSelectedSeats.add(seat); else bulkSelectedSeats.delete(seat);
+  const cb = document.querySelector(`input.bulk-select[data-seat="${seat}"]`);
+  const card = cb ? cb.closest('.seat-card') : null;
+  if(card) card.classList.toggle('bulk-active', checked);
+  updateBulkBar();
+}
+
+function toggleSelectAll(checked){
+  SEATS.forEach(s=>{
+    if(checked) bulkSelectedSeats.add(s); else bulkSelectedSeats.delete(s);
+    const cb = document.querySelector(`input.bulk-select[data-seat="${s}"]`);
+    if(cb) cb.checked = checked;
+    const card = cb ? cb.closest('.seat-card') : null;
+    if(card) card.classList.toggle('bulk-active', checked);
+  });
+  updateBulkBar();
+}
+
+function clearBulkSelection(){
+  bulkSelectedSeats.clear();
+  document.querySelectorAll('input.bulk-select').forEach(cb=>{
+    cb.checked = false;
+    const card = cb.closest('.seat-card');
+    if(card) card.classList.remove('bulk-active');
+  });
+  const selectAll = document.getElementById('selectAllSeats');
+  if(selectAll) selectAll.checked = false;
+  updateBulkBar();
+}
+
+function updateBulkBar(){
+  const bar = document.getElementById('bulkBar');
+  if(!bar) return;
+  const n = bulkSelectedSeats.size;
+  if(n === 0){ bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  bar.innerHTML = `
+    <div class="bulk-bar-head">
+      <strong>${n} seat${n>1?'s':''} selected</strong>
+      <button type="button" onclick="clearBulkSelection()">Clear</button>
+    </div>
+    <select id="bulkStatusSelect" class="status-select" onchange="onBulkStatusChange()">
+      ${Object.keys(STATUS_META).map(k=>`<option value="${k}" ${bulkStatus===k?'selected':''}>${esc(statusLabel(k))}</option>`).join('')}
+    </select>
+    <div id="bulkFieldsWrap"></div>
+    <button type="button" class="bulk-apply-btn" onclick="applyBulk()">Apply to ${n} seat${n>1?'s':''}</button>
+  `;
+  renderBulkFields();
+}
+
+function bulkContactPickerHTML(nameFieldId){
+  const options = (settings.contacts||[]).map(c=>
+    `<option value="${esc(c.id)}">${esc(c.name)}${c.phone?' · '+esc(c.phone):''}</option>`
+  ).join('');
+  return `<div><span class="field-label">Contact</span>
+    <select id="bulk-contactId" onchange="onBulkContactPick('${nameFieldId}')">
+      <option value="">— not saved as a contact —</option>
+      ${options}
+    </select>
+  </div>`;
+}
+function onBulkContactPick(nameFieldId){
+  const select = document.getElementById('bulk-contactId');
+  const nameInput = document.getElementById(nameFieldId);
+  if(!select || !nameInput) return;
+  const contact = (settings.contacts||[]).find(c=>c.id===select.value);
+  if(contact) nameInput.value = contact.name;
+}
+
+function renderBulkFields(){
+  const wrap = document.getElementById('bulkFieldsWrap');
+  if(!wrap) return;
+  const sym = esc(config.currency.symbol);
+  if(bulkStatus==='guest'){
+    wrap.innerHTML = `
+      <div class="extra-fields" style="margin-top:8px;">
+        ${bulkContactPickerHTML('bulk-guestName')}
+        <div><span class="field-label">Guest name</span><input type="text" id="bulk-guestName"></div>
+      </div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        <div><span class="field-label">Fee, if any (${sym})</span><input type="number" id="bulk-amount" placeholder="Blank = free"></div>
+      </div>`;
+  } else if(bulkStatus==='sold'){
+    const typeOpts = config.ticketTypes.map(t=>`<option value="${esc(t.id)}">${esc(t.label)}</option>`).join('');
+    const baseOpts = config.priceBases.map(b=>`<option value="${esc(b.id)}">${esc(b.label)}</option>`).join('');
+    wrap.innerHTML = `
+      <div class="extra-fields" style="margin-top:8px;">
+        <div><span class="field-label">Ticket type</span><select id="bulk-ticketType">${typeOpts}</select></div>
+        <div><span class="field-label">Price basis</span><select id="bulk-priceBasis">${baseOpts}</select></div>
+      </div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        ${bulkContactPickerHTML('bulk-buyerName')}
+        <div><span class="field-label">Buyer</span><input type="text" id="bulk-buyerName"></div>
+      </div>
+      <div class="suggest" style="margin-top:8px;">Each seat's price is calculated automatically from the ticket type &amp; basis above — fine-tune individual amounts afterwards if needed.</div>`;
+  } else if(bulkStatus==='transferred'){
+    wrap.innerHTML = `
+      <div class="extra-fields" style="margin-top:8px;">
+        ${bulkContactPickerHTML('bulk-recipientName')}
+        <div><span class="field-label">Transferred to</span><input type="text" id="bulk-recipientName"></div>
+      </div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        <div><span class="field-label">Fee, if any (${sym})</span><input type="number" id="bulk-amount" placeholder="Blank = free"></div>
+      </div>`;
+  } else if(bulkStatus==='exchanged'){
+    wrap.innerHTML = `<div class="suggest" style="margin-top:8px;">Each seat recovers its own 1/${totalGames()} season-price value automatically — no entry needed.</div>`;
+  } else if(bulkStatus==='listed'){
+    wrap.innerHTML = `<div class="suggest" style="margin-top:8px;">The club sets the price — no entry needed here.</div>`;
+  } else {
+    wrap.innerHTML = '';
+  }
+}
+
+function onBulkStatusChange(){
+  bulkStatus = document.getElementById('bulkStatusSelect').value;
+  renderBulkFields();
+}
+
+function applyBulk(){
+  const fid = openFixtureId;
+  const n = bulkSelectedSeats.size;
+  if(n===0) return;
+  const val = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  const buyerName = val('bulk-buyerName'), recipientName = val('bulk-recipientName'), guestName = val('bulk-guestName');
+  const sharedFee = val('bulk-amount');
+  const ticketType = val('bulk-ticketType') || (config.ticketTypes[0] && config.ticketTypes[0].id) || '';
+  const priceBasis = val('bulk-priceBasis') || (config.priceBases[0] && config.priceBases[0].id) || '';
+  const contactId = val('bulk-contactId');
+
+  bulkSelectedSeats.forEach(seat=>{
+    const st = assignments[fid][seat];
+    st.status = bulkStatus;
+    if(bulkStatus==='guest'){
+      st.guestName = guestName;
+      st.amount = sharedFee;
+      st.contactId = contactId;
+    } else if(bulkStatus==='sold'){
+      st.ticketType = ticketType;
+      st.priceBasis = priceBasis;
+      st.buyerName = buyerName;
+      st.contactId = contactId;
+      st.amount = Math.round(computeSuggestedPrice(ticketType, priceBasis)); // default pricing, applied per seat
+    } else if(bulkStatus==='transferred'){
+      st.recipientName = recipientName;
+      st.amount = sharedFee;
+      st.contactId = contactId;
+    }
+    // attending / pending / listed / unused / exchanged need no extra fields — automatic or none
+  });
+
+  showToast(`Applied to ${n} seat${n>1?'s':''}`);
+  openFixture(fid); // rebuild the modal so every card reflects the bulk change
+}
+
+function pricingFieldsHTML(seat, st){
+  const typeId = st.ticketType || (config.ticketTypes[0] && config.ticketTypes[0].id) || '';
+  const baseId = st.priceBasis || (config.priceBases[0] && config.priceBases[0].id) || '';
+  const suggested = computeSuggestedPrice(typeId, baseId);
+  return `
+    <div class="extra-fields">
+      <div><span class="field-label">Ticket type</span>
+        <select data-seat="${seat}" data-field="ticketType" onchange="onPricingChange('${seat}')">
+          ${config.ticketTypes.map(t=>`<option value="${esc(t.id)}" ${typeId===t.id?'selected':''}>${esc(t.label)}</option>`).join('')}
+        </select>
+      </div>
+      <div><span class="field-label">Price basis</span>
+        <select data-seat="${seat}" data-field="priceBasis" onchange="onPricingChange('${seat}')">
+          ${config.priceBases.map(b=>`<option value="${esc(b.id)}" ${baseId===b.id?'selected':''}>${esc(b.label)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div class="suggest" id="suggest-${seat}">Suggested price: <strong>${fmtMoney(suggested)}</strong>
+      <button type="button" class="use-suggested" data-seat="${seat}" onclick="useSuggested('${seat}')">Use this</button>
+    </div>`;
+}
+
+// Contact picker used wherever a ticket goes to a named person (Guest/Sold/Transferred).
+// Picking a saved contact auto-fills the adjacent name field but leaves it editable —
+// the free-text field always wins at save time, the contactId is just a tag for later.
+function contactPickerHTML(seat, nameField){
+  const st = assignments[openFixtureId][seat];
+  const options = (settings.contacts||[]).map(c=>
+    `<option value="${esc(c.id)}" ${st.contactId===c.id?'selected':''}>${esc(c.name)}${c.phone?' · '+esc(c.phone):''}</option>`
+  ).join('');
+  return `<div><span class="field-label">Contact</span>
+    <select data-seat="${seat}" data-field="contactId" onchange="onContactPick('${seat}','${nameField}')">
+      <option value="">— not saved as a contact —</option>
+      ${options}
+    </select>
+  </div>`;
+}
+function onContactPick(seat, nameField){
+  const select = document.querySelector(`select[data-seat="${seat}"][data-field="contactId"]`);
+  const nameInput = document.querySelector(`[data-seat="${seat}"][data-field="${nameField}"]`);
+  if(!select || !nameInput) return;
+  const contact = (settings.contacts||[]).find(c=>c.id===select.value);
+  if(contact) nameInput.value = contact.name;
+}
+
+function paidCheckboxHTML(seat, st){
+  return `<label style="display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--ink-soft); margin-top:6px; cursor:pointer;">
+    <input type="checkbox" data-seat="${seat}" data-field="paid" ${st.paid?'checked':''} style="accent-color:var(--sky-deep); width:15px; height:15px; margin:0;">
+    Fee paid
+  </label>`;
+}
+
+function renderExtraFields(seat, st){
+  const wrap = document.querySelector(`[data-seat-extra="${seat}"]`);
+  const pgv = perGameValue(seat);
+  const sym = esc(config.currency.symbol);
+  const ex = esc(config.exchangeName);
+
+  if(st.status==='guest'){
+    wrap.innerHTML = `
+      <div class="extra-fields">
+        ${contactPickerHTML(seat,'guestName')}
+        <div><span class="field-label">Guest name</span><input type="text" data-seat="${seat}" data-field="guestName" value="${esc(st.guestName)}"></div>
+      </div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        <div><span class="field-label">Fee, if any (${sym})</span><input type="number" data-seat="${seat}" data-field="amount" value="${esc(st.amount)}" placeholder="Blank = free">${paidCheckboxHTML(seat,st)}</div>
+      </div>`;
+
+  } else if(st.status==='sold'){
+    wrap.innerHTML = pricingFieldsHTML(seat, st) + `
+      <div class="extra-fields" style="margin-top:8px;">
+        ${contactPickerHTML(seat,'buyerName')}
+        <div><span class="field-label">Buyer</span><input type="text" data-seat="${seat}" data-field="buyerName" value="${esc(st.buyerName)}"></div>
+      </div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        <div><span class="field-label">Amount received (${sym})</span><input type="number" id="amount-${seat}" data-seat="${seat}" data-field="amount" value="${esc(st.amount)}">${paidCheckboxHTML(seat,st)}</div>
+      </div>`;
+
+  } else if(st.status==='listed'){
+    wrap.innerHTML = `
+      <div class="suggest" style="margin-top:0;">On the ${ex} — the club sets the price, not you. If it sells you'll receive <strong>${fmtMoney(pgv)}</strong> (1/${totalGames()} of this seat's season price).</div>
+      <div class="extra-fields single" style="margin-top:8px;">
+        <div><span class="field-label">Note</span><input type="text" data-seat="${seat}" data-field="note" value="${esc(st.note)}" placeholder="Optional"></div>
+      </div>
+      <div style="margin-top:10px; display:flex; gap:8px;">
+        <button type="button" class="use-suggested" data-seat="${seat}" onclick="resolveListed('${seat}','exchanged')">Mark sold (Exchanged)</button>
+        <button type="button" class="use-suggested" data-seat="${seat}" onclick="resolveListed('${seat}','unused')">Mark unsold (Unused)</button>
+      </div>`;
+
+  } else if(st.status==='transferred'){
+    wrap.innerHTML = `
+      <div class="extra-fields">
+        ${contactPickerHTML(seat,'recipientName')}
+        <div><span class="field-label">Transferred to</span><input type="text" data-seat="${seat}" data-field="recipientName" value="${esc(st.recipientName)}" placeholder="Name on their club account"></div>
+      </div>
+      <div class="extra-fields" style="margin-top:8px;">
+        <div><span class="field-label">Fee, if any (${sym})</span><input type="number" data-seat="${seat}" data-field="amount" value="${esc(st.amount)}" placeholder="Blank = free">${paidCheckboxHTML(seat,st)}</div>
+        <div><span class="field-label">Note</span><input type="text" data-seat="${seat}" data-field="note" value="${esc(st.note)}"></div>
+      </div>`;
+
+  } else if(st.status==='exchanged'){
+    wrap.innerHTML = `
+      <div class="suggest" style="margin-top:0;">Sold via the ${ex}. Recovered automatically: <strong>${fmtMoney(pgv)}</strong> (1/${totalGames()} of this seat's season price).</div>`;
+
+  } else if(st.status==='unused'){
+    wrap.innerHTML = `
+      <div class="suggest" style="margin-top:0; color:var(--coral);">No revenue recovered — this ticket went to waste.</div>`;
+
+  } else {
+    wrap.innerHTML = '';
+  }
+}
+
+function resolveListed(seat, newStatus){
+  const fid = openFixtureId;
+  assignments[fid][seat].status = newStatus;
+  const select = document.querySelector(`select[data-seat="${seat}"][data-field="status"]`);
+  if(select) select.value = newStatus;
+  renderExtraFields(seat, assignments[fid][seat]);
+  // refresh the little status dot next to the seat name
+  const card = select ? select.closest('.seat-card') : null;
+  if(card){
+    const d = card.querySelector('.sc-holder .dot');
+    if(d) d.className = 'dot ' + STATUS_META[newStatus].color;
+  }
+}
+
+function onPricingChange(seat){
+  const fid = openFixtureId;
+  const st = assignments[fid][seat];
+  st.ticketType = document.querySelector(`select[data-seat="${seat}"][data-field="ticketType"]`).value;
+  st.priceBasis = document.querySelector(`select[data-seat="${seat}"][data-field="priceBasis"]`).value;
+  const suggested = computeSuggestedPrice(st.ticketType, st.priceBasis);
+  const suggestEl = document.getElementById(`suggest-${seat}`);
+  if(suggestEl){
+    suggestEl.innerHTML = `Suggested price: <strong>${fmtMoney(suggested)}</strong>
+      <button type="button" class="use-suggested" data-seat="${seat}" onclick="useSuggested('${seat}')">Use this</button>`;
+  }
+}
+function useSuggested(seat){
+  const fid = openFixtureId;
+  const st = assignments[fid][seat];
+  const typeSel = document.querySelector(`select[data-seat="${seat}"][data-field="ticketType"]`);
+  const baseSel = document.querySelector(`select[data-seat="${seat}"][data-field="priceBasis"]`);
+  const suggested = computeSuggestedPrice(typeSel ? typeSel.value : st.ticketType, baseSel ? baseSel.value : st.priceBasis);
+  const amountInput = document.getElementById(`amount-${seat}`);
+  if(amountInput) amountInput.value = Math.round(suggested);
+}
+
+function onStatusChange(seat){
+  const fid = openFixtureId;
+  const select = document.querySelector(`select[data-seat="${seat}"][data-field="status"]`);
+  assignments[fid][seat].status = select.value;
+  renderExtraFields(seat, assignments[fid][seat]);
+  const card = select.closest('.seat-card');
+  if(card){
+    const dot = card.querySelector('.sc-holder .dot');
+    if(dot) dot.className = 'dot ' + STATUS_META[select.value].color;
+  }
+}
+
+function saveFixture(){
+  const fid = openFixtureId;
+  const f = fixtureById(fid);
+  if(f){
+    const dv = document.getElementById('dateInput').value;
+    if(/^\d{4}-\d{2}-\d{2}$/.test(dv)) f.date = dv;
+    const ko = (document.getElementById('koInput').value || '').trim();
+    f.kickoff = /^tbc$/i.test(ko) ? '' : ko;
+    f.koStatus = document.getElementById('koStatusInput').value === 'confirmed' ? 'confirmed' : 'provisional';
+    rebuildDerived();
+  }
+  document.querySelectorAll('#seatCards [data-seat][data-field]').forEach(el=>{
+    const seat = el.dataset.seat, field = el.dataset.field;
+    if(seat && field) assignments[fid][seat][field] = (el.type === 'checkbox') ? el.checked : el.value;
+  });
+  saveSettings();
+  closeFixture();
+  render();
+  showToast('Saved');
+}
+
+function closeFixture(){
+  document.getElementById('fixtureOverlay').classList.remove('show');
+  openFixtureId = null;
+}
+
+/* ================= SETTINGS MODAL ================= */
+/* ================= CONTACTS ================= */
+function newContactId(){ return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function renderContactsListHTML(){
+  const contacts = settings.contacts || [];
+  if(!contacts.length) return `<p style="font-size:12px;color:var(--ink-soft);margin:0 0 4px;">No contacts saved yet.</p>`;
+  return `<div style="display:flex; flex-direction:column; gap:6px; margin-bottom:4px;">
+    ${contacts.map(c=>`
+      <div style="display:flex; justify-content:space-between; align-items:center; border:1px solid var(--line); border-radius:8px; padding:7px 10px; font-size:13px;">
+        <span>${esc(c.name)}${c.phone?` <span style="color:var(--ink-soft);">· ${esc(c.phone)}</span>`:''}</span>
+        <button type="button" class="close-x" style="font-size:13px;" onclick="removeContact('${esc(c.id)}')">✕</button>
+      </div>`).join('')}
+  </div>`;
+}
+function addContact(){
+  const name = (document.getElementById('newContactName').value||'').trim();
+  const phone = (document.getElementById('newContactPhone').value||'').trim();
+  if(!name){ showToast('Enter a name first'); return; }
+  if(!settings.contacts) settings.contacts = [];
+  settings.contacts.push({id:newContactId(), name, phone});
+  saveSettings();
+  document.getElementById('contactsList').innerHTML = renderContactsListHTML();
+  document.getElementById('newContactName').value = '';
+  document.getElementById('newContactPhone').value = '';
+  showToast('Contact added');
+}
+function removeContact(id){
+  const c = (settings.contacts||[]).find(c=>c.id===id);
+  if(c && !confirm(`Remove ${c.name} from contacts? Tickets already tagged with them keep the name typed at the time, they just won't be linked to this contact any more.`)) return;
+  settings.contacts = (settings.contacts||[]).filter(c=>c.id!==id);
+  saveSettings();
+  document.getElementById('contactsList').innerHTML = renderContactsListHTML();
+  showToast('Contact removed');
+}
+
+// Contact Picker API — lets the app read directly from the phone's native contacts
+// app rather than retyping. Supported on Chrome/Edge for Android only; Safari/iOS
+// and every desktop browser have no equivalent, so the button is hidden there and
+// manual entry (above) is the only route.
+function contactPickerSupported(){
+  return typeof navigator !== 'undefined' && 'contacts' in navigator && 'ContactsManager' in window;
+}
+function initDevicePickButton(){
+  const btn = document.getElementById('pickDeviceBtn');
+  const hint = document.getElementById('pickContactsHint');
+  if(!btn || !hint) return;
+  if(contactPickerSupported()){
+    btn.style.display = '';
+    hint.textContent = '';
+  }else{
+    btn.style.display = 'none';
+    hint.textContent = 'Picking from your phone\'s contacts isn\'t available in this browser (Android Chrome/Edge only) — add manually above.';
+  }
+}
+async function pickDeviceContacts(){
+  if(!contactPickerSupported()){ showToast('Not supported in this browser'); return; }
+  try{
+    const picked = await navigator.contacts.select(['name','tel'], {multiple:true});
+    if(!picked || !picked.length){ return; }
+    if(!settings.contacts) settings.contacts = [];
+    let added = 0, skipped = 0;
+    picked.forEach(p=>{
+      const name = (p.name && p.name[0]) ? p.name[0].trim() : '';
+      const phone = (p.tel && p.tel[0]) ? p.tel[0].trim() : '';
+      if(!name){ skipped++; return; }
+      const dupe = settings.contacts.some(c=>c.name.toLowerCase()===name.toLowerCase() && c.phone===phone);
+      if(dupe){ skipped++; return; }
+      settings.contacts.push({id:newContactId(), name, phone});
+      added++;
+    });
+    saveSettings();
+    document.getElementById('contactsList').innerHTML = renderContactsListHTML();
+    showToast(added ? `Added ${added} contact${added>1?'s':''}${skipped?` · ${skipped} skipped (already saved)`:''}` : 'No new contacts added');
+  }catch(e){
+    // User cancelled the picker, or the browser refused (must be a direct tap, HTTPS required).
+    if(e && e.name !== 'AbortError') showToast('Could not read contacts — ' + e.message);
+  }
+}
+
+function openSettings(){
+  const modal = document.getElementById('settingsModal');
+  modal.innerHTML = `
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button class="close-x" onclick="closeSettings()">✕</button>
+    </div>
+
+    <div class="settings-section" style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="font-size:12px; color:var(--ink-soft);">SeatKeeper · <span class="mono">v${APP_VERSION}</span></span>
+      <button type="button" class="backup-btn" onclick="openChangelog()">📋 View changelog</button>
+    </div>
+
+    <div class="settings-section">
+      <h3>Seat holders &amp; annual cost (${esc(config.currency.symbol)})</h3>
+      <div class="settings-grid">
+        ${SEATS.map(s=>`<div><label>${esc(seatName(s))} — ${esc(seatNo(s))}</label><input type="number" id="cost-${s}" value="${seatCostOf(s)}"></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Games this season</h3>
+      <div class="settings-grid">
+        <div><label>Total home games</label><input type="number" id="totalGames" value="${totalGames()}"></div>
+        ${config.phoneUses.on ? `<div><label>Min. phone uses per ticket</label><input type="number" id="minPhoneUses" value="${config.phoneUses.min}"></div>` : ''}
+      </div>
+    </div>
+
+    ${config.secondary.on ? `<div class="settings-section">
+      <h3>Exchange rate — set once a year</h3>
+      <div class="settings-grid">
+        <div><label>${esc(config.secondary.code)} → ${esc(config.currency.code)} rate</label><input type="number" step="0.0001" id="fxRate" value="${config.secondary.rate}"></div>
+        <div><label>Rate set on</label><input type="date" id="fxRateSetDate" value="${esc(config.secondary.rateSetDate)}"></div>
+      </div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">This app can't fetch a live rate itself — check today's mid-market rate (e.g. xe.com) and update both fields together once a year.</p>
+    </div>` : ''}
+
+    <div class="settings-section">
+      <h3>Resale price guide</h3>
+      <table class="price-table">
+        <tr><th></th>${config.priceBases.map(b=>`<th>${esc(b.label)} (${esc(b.cur==='secondary' ? config.secondary.symbol : config.currency.symbol)})</th>`).join('')}</tr>
+        ${config.ticketTypes.map(t=>`
+          <tr>
+            <td>${esc(t.label)}</td>
+            ${config.priceBases.map(b=>`<td><input type="number" id="price-${esc(t.id)}-${esc(b.id)}" value="${Number(t.prices[b.id])||0}"></td>`).join('')}
+          </tr>`).join('')}
+      </table>
+    </div>
+
+    <div class="settings-section">
+      <h3>Season</h3>
+      <div class="settings-grid">
+        <div><label>Season label</label><input type="text" id="seasonLabel" value="${esc(config.season)}"></div>
+      </div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">Shown in the header and on printouts. Change it when the season rolls over.</p>
+    </div>
+
+    <div class="settings-section">
+      <h3>Cloud sync</h3>
+      ${cloudEnabled() ? `
+        <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">This device is syncing to gist <span class="mono">${cloudGistId()}</span>. Changes push automatically; the latest copy is pulled every time the app opens.</p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="backup-btn" onclick="cloudPull({})">⬇ Pull now</button>
+          <button type="button" class="backup-btn" onclick="cloudPush({})">⬆ Push now</button>
+          <button type="button" class="backup-btn" onclick="copyGistId()">⧉ Copy gist ID</button>
+          <button type="button" class="backup-btn" onclick="cloudDisconnect()">✕ Disconnect this device</button>
+        </div>
+      ` : `
+        <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Keeps one shared copy of your season data in a secret GitHub gist, so the same data appears on every device. Needs a GitHub personal access token with <strong>Gists: read and write</strong>. The token is stored in this browser only and is never put in the gist or in a backup file.</p>
+        <div class="settings-grid">
+          <div><label>GitHub token</label><input type="password" id="ghTokenInput" placeholder="github_pat_… or ghp_…" autocomplete="off"></div>
+          <div><label>Existing gist ID (leave blank on first device)</label><input type="text" id="gistIdInput" placeholder="e.g. 3f9a…" autocomplete="off"></div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+          <button type="button" class="backup-btn" onclick="cloudCreateGist()">☁ Create gist &amp; upload this device's data</button>
+          <button type="button" class="backup-btn" onclick="cloudConnectExisting()">🔗 Connect to existing gist</button>
+        </div>
+      `}
+      <p id="syncStatus" style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;"></p>
+    </div>
+
+    ${exchangeSettingsHTML()}
+
+    <div class="settings-section">
+      <h3>Contacts</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">People you regularly give a Guest, Sold or Transferred ticket to. Once saved here, pick them from a dropdown on any ticket instead of retyping the name — and this list syncs with the rest of your data.</p>
+      <div id="contactsList">${renderContactsListHTML()}</div>
+      <div class="extra-fields" style="margin-top:8px;">
+        <div><span class="field-label">Name</span><input type="text" id="newContactName" placeholder="e.g. Alex Murphy"></div>
+        <div><span class="field-label">Phone</span><input type="text" id="newContactPhone" placeholder="e.g. 07700 900123"></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" class="backup-btn" onclick="addContact()">＋ Add contact</button>
+        <button type="button" class="backup-btn" id="pickDeviceBtn" onclick="pickDeviceContacts()" style="display:none;">📱 Pick from device</button>
+      </div>
+      <p id="pickContactsHint" style="font-size:11px;color:var(--ink-soft);margin:6px 0 0;"></p>
+    </div>
+
+    <div class="settings-section">
+      <h3>Sharing</h3>
+      <div class="settings-grid">
+        <div><label>Your phone number (shown on the available-tickets PDF)</label><input type="text" id="reservationPhone" value="${esc(settings.reservationPhone||'')}" placeholder="e.g. 07700 900123"></div>
+      </div>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;">"Generate available-tickets PDF" (top of the app, next to Print) lists every fixture with a Pending ticket and tells people to text this number to reserve one.</p>
+    </div>
+
+    <div class="settings-section">
+      <h3>App lock</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">
+        A deterrent only: it stops someone picking up an already signed-in phone, not a determined attacker. It is stored on this device and applies to this device only. Your season data is protected by your GitHub token, and a secret gist is unlisted, not private.
+      </p>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">
+        ${lockHash() ? '🔒 Currently <strong>ON</strong> for this device.' : '🔓 Currently <strong>OFF</strong> for this device.'}
+      </p>
+      <div class="settings-grid">
+        <div><label>Username</label><input type="text" id="genUsername" autocomplete="off"></div>
+        <div><label>Password</label><input type="password" id="genPassword" autocomplete="off"></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+        <button type="button" class="backup-btn" onclick="setAppLock('genUsername','genPassword').then(ok=>{ if(ok) openSettings(); })">🔑 ${lockHash() ? 'Change' : 'Turn on'} lock</button>
+        ${lockHash() ? '<button type="button" class="backup-btn" onclick="lockAppNow()">🔒 Lock this device now</button><button type="button" class="backup-btn" onclick="removeAppLock()">Turn off</button>' : ''}
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Backup</h3>
+      <p style="font-size:11.5px;color:var(--ink-soft);margin:0 0 8px;">Especially worth doing since data lives in this browser only (see footer) — a backup file protects you if you clear browser data or switch device.</p>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="backup-btn" onclick="exportBackup()">⬇ Export backup</button>
+        <button type="button" class="backup-btn" onclick="document.getElementById('importFileInput').click()">⬆ Import backup</button>
+        <input type="file" id="importFileInput" accept="application/json,.json" style="display:none;" onchange="importBackup(this.files[0])">
+      </div>
+      <p id="backupStatus" style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 0;"></p>
+    </div>
+
+    <div class="modal-footer">
+      <button class="save-btn" onclick="saveSettingsModal()">Save settings</button>
+    </div>
+  `;
+  document.getElementById('settingsOverlay').classList.add('show');
+  updateSyncUI();
+  initDevicePickButton();
+}
+function saveSettingsModal(){
+  config.season = (document.getElementById('seasonLabel').value||'').trim() || config.season;
+  SEATS.forEach(s=>{ seatById(s).cost = Number(document.getElementById(`cost-${s}`).value)||0; });
+  config.totalGames = Number(document.getElementById('totalGames').value)||FIXTURES.length;
+  const mp = document.getElementById('minPhoneUses');
+  if(mp) config.phoneUses.min = Number(mp.value)||10;
+  const fx = document.getElementById('fxRate');
+  if(fx){
+    config.secondary.rate = Number(fx.value)||config.secondary.rate;
+    config.secondary.rateSetDate = document.getElementById('fxRateSetDate').value || config.secondary.rateSetDate;
+  }
+  settings.reservationPhone = (document.getElementById('reservationPhone').value||'').trim();
+  config.ticketTypes.forEach(t=>{
+    config.priceBases.forEach(b=>{
+      const el = document.getElementById(`price-${t.id}-${b.id}`);
+      if(el) t.prices[b.id] = Number(el.value)||0;
+    });
+  });
+  saveSettings();
+  closeSettings();
+  render();
+  showToast('Settings saved');
+}
+function closeSettings(){
+  document.getElementById('settingsOverlay').classList.remove('show');
+}
+
+/* ================= CHANGELOG VIEWER ================= */
+function openChangelog(){
+  const modal = document.getElementById('changelogModal');
+  modal.innerHTML = `
+    <div class="modal-head">
+      <div>
+        <h2>Changelog</h2>
+        <div class="mh-meta">Currently running v${APP_VERSION}</div>
+      </div>
+      <button class="close-x" onclick="closeChangelog()">✕</button>
+    </div>
+    <div class="cl-list">
+      ${CHANGELOG.map(entry=>`
+        <div class="cl-entry">
+          <div class="cl-entry-head"><strong>v${entry.version}</strong><span>${entry.date}</span></div>
+          <ul>${entry.notes.map(n=>`<li>${n}</li>`).join('')}</ul>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  document.getElementById('changelogOverlay').classList.add('show');
+}
+function closeChangelog(){
+  document.getElementById('changelogOverlay').classList.remove('show');
+}
+
+/* ================= BACKUP: EXPORT / IMPORT ================= */
+function exportBackup(){
+  const payload = Object.assign(buildPayload(), { exportedAt: new Date().toISOString() });
+  const blob = new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const dateStr = new Date().toISOString().slice(0,10);
+  a.href = url;
+  a.download = `${slugify(clubShort())}-tickets-backup-${dateStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  const statusEl = document.getElementById('backupStatus');
+  if(statusEl) statusEl.textContent = `Exported ${dateStr}.`;
+  showToast('Backup downloaded');
+}
+
+function importBackup(file){
+  if(!file) return;
+  const statusEl = document.getElementById('backupStatus');
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    let parsed;
+    try{
+      parsed = JSON.parse(reader.result);
+    }catch(e){
+      if(statusEl) statusEl.textContent = 'That file isn\'t valid backup JSON — import cancelled.';
+      showToast('Import failed — invalid file');
+      return;
+    }
+    if(isV1Payload(parsed)){
+      if(statusEl) statusEl.textContent = 'That is a backup from the old v1.x app, which has no fixture list. Use Cloud sync → Import from an old v1.x copy instead.';
+      showToast('Old v1.x backup — see note');
+      return;
+    }
+    if(!parsed || parsed.schema !== SCHEMA || !isObj(parsed.config) || !Array.isArray(parsed.seats) || !Array.isArray(parsed.fixtures)){
+      if(statusEl) statusEl.textContent = 'That file doesn\'t look like a SeatKeeper backup — import cancelled.';
+      showToast('Import failed — unrecognised file');
+      return;
+    }
+    const exportedAt = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('en-GB') : 'an unknown date';
+    const ok = confirm(`Import backup from ${exportedAt}?\n\nThis replaces all current data on this device. This can't be undone.`);
+    if(!ok){
+      if(statusEl) statusEl.textContent = 'Import cancelled.';
+      return;
+    }
+    applyState(parsed);
+    FIXTURES.forEach(f=>ensureAssignment(f.id));
+    needsSetup = false;
+    applyTheme();
+    saveSettings();
+    render();
+    closeSettings();
+    showToast('Backup imported');
+  };
+  reader.onerror = ()=>{ showToast('Could not read that file'); };
+  reader.readAsText(file);
+}
+
+/* ================= FILTER TABS ================= */
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderList();
+  });
+});
+
+document.getElementById('fixtureOverlay').addEventListener('click', e=>{
+  if(e.target.id==='fixtureOverlay') closeFixture();
+});
+document.getElementById('settingsOverlay').addEventListener('click', e=>{
+  if(e.target.id==='settingsOverlay') closeSettings();
+});
+document.getElementById('changelogOverlay').addEventListener('click', e=>{
+  if(e.target.id==='changelogOverlay') closeChangelog();
+});
+document.getElementById('fixtureImportOverlay').addEventListener('click', e=>{
+  if(e.target.id==='fixtureImportOverlay') closeFixtureImport();
+});
+
+function initApp(){
+  document.getElementById('appVersion').textContent = 'v' + APP_VERSION;
+
+  // Reopening the app on a phone often resumes the tab rather than reloading it,
+  // so refresh from the cloud whenever it comes back to the foreground. If a push
+  // is still pending, send that first instead — the local change is the newer one.
+  document.addEventListener('visibilitychange', ()=>{
+    if(document.visibilityState !== 'visible' || !cloudEnabled() || cloudBusy) return;
+    if(cloudPushTimer){ clearTimeout(cloudPushTimer); cloudPushTimer = null; cloudPush({silent:true}); }
+    else cloudPull({silent:true});
+  });
+
+  loadData().then(async ()=>{
+    updateSyncUI();
+    if(cloudEnabled()) await cloudPull({silent:true});
+    if(needsSetup && typeof openSetup === 'function') openSetup();
+  });
+}
+
+// Storing the hash itself as the unlocked marker (not just a flag) means changing the
+// password automatically re-locks every device that was unlocked under the old one.
+if(lockHash() && ckGet(CK.unlocked) !== lockHash()){
+  document.body.classList.add('sk-locked');
+  setTimeout(()=>{ const u = document.getElementById('lockUsername'); if(u) u.focus(); }, 50);
+  ['lockUsername','lockPassword'].forEach(id=>{
+    document.getElementById(id).addEventListener('keydown', e=>{ if(e.key==='Enter') attemptUnlock(); });
+  });
+}else{
+  initApp();
+}
+</script>
+</body>
+</html>
